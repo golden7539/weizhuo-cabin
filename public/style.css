@@ -878,30 +878,34 @@ button:disabled {
 }
 
 .legend-door {
-  background: #f2ca74;
-  box-shadow: 0 0 6px rgba(242, 202, 116, 0.9);
+  background: #ffd43b;
+  height: 5px;
+  box-shadow: 0 0 5px rgba(255, 212, 59, 0.85);
 }
 
 .legend-wall {
-  background: #4e3b2c;
-  border: 1px solid #8a6c44;
+  background: #3c2c20;
+  border: 1px solid #6e522b;
 }
 
 .tile-cell.revealed {
-  border-width: 3px;
+  border-width: 2px;
   border-style: solid;
-  border-color: #3f2f22;
+  border-color: #3c2c20;
 }
 
-.tile-cell.revealed.door-N { border-top-color: #f2ca74; border-top-style: dashed; }
-.tile-cell.revealed.door-E { border-right-color: #f2ca74; border-right-style: dashed; }
-.tile-cell.revealed.door-S { border-bottom-color: #f2ca74; border-bottom-style: dashed; }
-.tile-cell.revealed.door-W { border-left-color: #f2ca74; border-left-style: dashed; }
-
-.tile-cell.revealed.wall-N { border-top-color: #2c2017; }
-.tile-cell.revealed.wall-E { border-right-color: #2c2017; }
-.tile-cell.revealed.wall-S { border-bottom-color: #2c2017; }
-.tile-cell.revealed.wall-W { border-left-color: #2c2017; }
+/* 每條邊正中央 1/3 長度的加粗黃色門線 */
+.door-bar {
+  position: absolute;
+  background: #ffd43b;
+  box-shadow: 0 0 4px rgba(255, 212, 59, 0.8);
+  pointer-events: none;
+  z-index: 3;
+}
+.door-bar.n { top: 0; left: 33.333%; width: 33.333%; height: 5px; border-radius: 0 0 3px 3px; }
+.door-bar.s { bottom: 0; left: 33.333%; width: 33.333%; height: 5px; border-radius: 3px 3px 0 0; }
+.door-bar.w { left: 0; top: 33.333%; height: 33.333%; width: 5px; border-radius: 0 3px 3px 0; }
+.door-bar.e { right: 0; top: 33.333%; height: 33.333%; width: 5px; border-radius: 3px 0 0 3px; }
 
 .tile-cell.is-pending {
   border: 2px dashed var(--brass-bright);
@@ -1006,10 +1010,10 @@ button:disabled {
   justify-content: center;
 }
 
-.pt-door-box.door-N { border-top-color: #f2ca74; border-top-style: dashed; }
-.pt-door-box.door-E { border-right-color: #f2ca74; border-right-style: dashed; }
-.pt-door-box.door-S { border-bottom-color: #f2ca74; border-bottom-style: dashed; }
-.pt-door-box.door-W { border-left-color: #f2ca74; border-left-style: dashed; }
+.pt-door-box .door-bar.n { top: -5px; height: 7px; border-radius: 3px; }
+.pt-door-box .door-bar.s { bottom: -5px; height: 7px; border-radius: 3px; }
+.pt-door-box .door-bar.w { left: -5px; width: 7px; border-radius: 3px; }
+.pt-door-box .door-bar.e { right: -5px; width: 7px; border-radius: 3px; }
 
 .pt-door-box.req-N .pt-wall-label.n,
 .pt-door-box.req-E .pt-wall-label.e,
@@ -1210,4 +1214,29 @@ button:disabled {
   border-radius: 7px;
   padding: 7px 10px;
   text-align: center;
+}
+
+/* === v0.8: Auto-applied card effects & hidden stats indicator === */
+.cd-auto {
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #7fe3a8;
+  background: rgba(44, 122, 91, 0.22);
+  border: 1px solid #63c49d;
+  border-radius: 10px;
+  padding: 8px 12px;
+  text-align: left;
+}
+
+.hide-stats-pill {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #e9d2f5;
+  background: rgba(122, 66, 140, 0.35);
+  border: 1px solid #bf85d4;
+  border-radius: 999px;
+  padding: 2px 8px;
 }

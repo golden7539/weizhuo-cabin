@@ -113,6 +113,7 @@ function createInitialRoom(hostPlayerId, hostName, socketId) {
         movesLeft: null,
         usedSpecials: [],
         hideStats: false, // 若劇本或道具有隱藏能力需求可設為 true
+        hideStatsLabel: '',
         alive: true
       }
     ],
@@ -169,6 +170,7 @@ function initGameState(room) {
     p.movesLeft = null;
     p.usedSpecials = [];
     p.hideStats = false;
+    p.hideStatsLabel = '';
     const stats = getCharStats(ch, p.variant);
     p.statsIndex = {
       speed: stats.speed.start,
@@ -276,6 +278,23 @@ function performCardDraw(room, player, type) {
   if (!card) return null;
   const typeNames = { event: '事件', item: '道具', omen: '預兆' };
 
+  const statLabels = { speed: '速度', might: '力量', sanity: '理智', knowledge: '知識' };
+  const appliedEffects = [];
+  if (Array.isArray(card.autoEffect)) {
+    for (const eff of card.autoEffect) {
+      if (eff && eff.stat && ['speed', 'might', 'sanity', 'knowledge'].includes(eff.stat) && Number(eff.delta)) {
+        const d = Math.max(-2, Math.min(2, Number(eff.delta)));
+        adjustPlayerStat(room, player, eff.stat, d, `【${card.name}】自動套用`);
+        appliedEffects.push(`${statLabels[eff.stat]} ${d > 0 ? '+' : ''}${d}`);
+      } else if (eff && eff.hideStats) {
+        player.hideStats = true;
+        player.hideStatsLabel = String(eff.label || '隱藏能力');
+        appliedEffects.push(`對他人隱藏能力（${player.hideStatsLabel}）`);
+        addLog(room, `🕶️ 「${player.name}」觸發隱藏機制：${player.hideStatsLabel}，其他玩家暫時看不到能力數值！`, 'system');
+      }
+    }
+  }
+
   const cardRecord = {
     uid: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     id: card.id,
@@ -285,6 +304,7 @@ function performCardDraw(room, player, type) {
     typeName: typeNames[type],
     text: card.text,
     effect: card.effect,
+    appliedEffects,
     playerName: player.name,
     time: Date.now()
   };
@@ -422,6 +442,8 @@ function buildStateForPlayer(room, playerId) {
         statsIndex: statsHidden ? null : p.statsIndex,
         statValues: statsHidden ? null : getPublicStatValues(p),
         statsHidden,
+        isHiddenFromOthers: Boolean(p.hideStats),
+        hideStatsLabel: isMe ? (p.hideStatsLabel || '') : '',
         cards: isMe ? p.cards : p.cards.map((c) => ({ uid: c.uid, type: c.type, name: c.name, icon: c.icon })),
         cardCount: p.cards.length,
         movesLeft: p.movesLeft,
@@ -508,6 +530,7 @@ io.on('connection', (socket) => {
         movesLeft: null,
         usedSpecials: [],
         hideStats: false,
+        hideStatsLabel: '',
         alive: true
       };
       room.players.push(player);
@@ -663,12 +686,17 @@ io.on('connection', (socket) => {
 
     const baseDoors = drawn.doors ? { ...drawn.doors } : { N: true, E: true, S: true, W: true };
     // 自動轉到第一個能對接的合法角度作為預設預覽（玩家仍可自由旋轉到喜歡的角度！）
-    let initRot = 0;
+    let initRot = -1;
     for (let r = 0; r < 4; r++) {
       if (rotateDoorsCW(baseDoors, r)[requiredDoor]) {
         initRot = r;
         break;
       }
+    }
+    if (initRot === -1) {
+      baseDoors[requiredDoor] = true;
+      initRot = 0;
+      addLog(room, `🔧 系統自動為【${drawn.name}】打通「${DIRS[requiredDoor].label}」維修暗門，避免卡死。`, 'system');
     }
 
     room.pendingTile = {

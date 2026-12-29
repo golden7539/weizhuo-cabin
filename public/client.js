@@ -55,6 +55,14 @@ function getChar(charId) {
   return state.meta.characters.find((c) => c.id === charId) || null;
 }
 
+function renderDoorBars(doors) {
+  if (!doors) return '';
+  return ['N', 'E', 'S', 'W']
+    .filter((d) => doors[d])
+    .map((d) => `<span class="door-bar ${d.toLowerCase()}" aria-hidden="true"></span>`)
+    .join('');
+}
+
 function getDoorClasses(doors) {
   if (!doors) return '';
   return ['N', 'E', 'S', 'W'].map((d) => (doors[d] ? `door-${d}` : `wall-${d}`)).join(' ');
@@ -190,6 +198,15 @@ function openCardModal(card, ownerLabel = '') {
   $('cd-owner').textContent = ownerLabel || (card.playerName ? `獲得者：${card.playerName}` : '');
   $('cd-text').textContent = card.text || '';
   $('cd-effect').textContent = card.effect ? `效果：${card.effect}` : '';
+  const autoBox = $('cd-auto');
+  if (autoBox) {
+    if (Array.isArray(card.appliedEffects) && card.appliedEffects.length > 0) {
+      autoBox.textContent = `⚡ 系統已自動套用：${card.appliedEffects.join('、')}`;
+      autoBox.classList.remove('hidden');
+    } else {
+      autoBox.classList.add('hidden');
+    }
+  }
   $('card-detail-modal').classList.remove('hidden');
 }
 
@@ -343,6 +360,7 @@ function renderMap() {
 
       if (tile) {
         cell.innerHTML = `
+          ${renderDoorBars(tile.doors)}
           <div>
             <div class="tile-name">${tile.icon} ${tile.name}</div>
             <div class="tile-type">${tile.cardType ? `${typeLabel[tile.cardType]}${tile.triggered ? '✓' : '!'}` : tile.connectsTo ? '通道' : ''}</div>
@@ -395,9 +413,11 @@ function renderPendingTileModal() {
     imgEl.classList.add('hidden');
   }
 
-  $('pt-icon').textContent = pt.icon || '🚪';
   const doorBox = $('pt-door-box');
   doorBox.className = `pt-door-box ${getDoorClasses(pt.doors)} req-${pt.requiredDoor}`;
+  doorBox.querySelectorAll('.door-bar').forEach((el) => el.remove());
+  doorBox.insertAdjacentHTML('beforeend', renderDoorBars(pt.doors));
+  $('pt-icon').textContent = pt.icon || '🚪';
 
   $('pt-desc').textContent = pt.description || '';
 
@@ -438,6 +458,7 @@ function renderMyPanel() {
         <div class="tiny ${isMyTurn ? '' : 'muted'}" style="${isMyTurn ? 'color:#e59a3a;font-weight:700' : ''}">
           ${isMyTurn ? '👉 現在輪到你行動！' : `目前輪到：${currentTurnPlayer ? currentTurnPlayer.name : '-'}`}
         </div>
+        ${me.isHiddenFromOthers ? `<div class="hide-stats-pill">🕶️ 能力已對他人隱藏（${me.hideStatsLabel || '遮蔽中'}）</div>` : ''}
       </div>
     </div>
   `;
