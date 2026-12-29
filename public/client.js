@@ -136,19 +136,7 @@ document.querySelectorAll('[data-move]').forEach((btn) => {
   });
 });
 
-document.querySelectorAll('[data-jump]').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    const targetFloor = btn.dataset.jump;
-    socket.emit('game:move', { targetFloor }, (res) => {
-      if (res && !res.ok) {
-        showMoveMsg(res.error);
-      } else {
-        viewingFloor = targetFloor;
-        renderFloorTabs();
-      }
-    });
-  });
-});
+
 
 $('btn-end-turn').addEventListener('click', () => {
   socket.emit('game:endTurn');
@@ -294,7 +282,7 @@ function renderMap() {
         cell.innerHTML = `
           <div>
             <div class="tile-name">${tile.icon} ${tile.name}</div>
-            <div class="tile-type">${tile.cardType ? typeLabel[tile.cardType] : tile.isStairs ? '樓梯' : ''}</div>
+            <div class="tile-type">${tile.cardType ? `${typeLabel[tile.cardType]}${tile.triggered ? '✓' : '!'}` : tile.connectsTo ? '通道' : ''}</div>
           </div>
           <div class="tile-tokens">${tokensHtml}</div>
         `;
@@ -510,9 +498,16 @@ function renderCurrentRoom() {
     <div class="room-preview-body">
       <div class="room-preview-head">
         <strong>${tile.icon} ${tile.name}</strong>
-        <span class="tiny muted">${tile.cardType ? typeLabel[tile.cardType] : tile.isStairs ? '樓梯連通口' : ''}</span>
+        <span class="tiny muted">${tile.cardType ? `${typeLabel[tile.cardType]}（${tile.triggered ? '已觸發・可通行' : '未觸發・會停下'}）` : tile.connectsTo ? '樓層通道' : '空房間・可通行'}</span>
       </div>
       <div class="tiny muted" style="margin-top:3px;line-height:1.45">${tile.description || ''}</div>
+      ${tile.connectsTo ? `
+        <div class="room-special-row">
+          <button id="btn-use-connector" class="btn btn-xs btn-primary">
+            🚪 ${tile.connectsTo.label}（消耗 1 步）
+          </button>
+        </div>
+      ` : ''}
       ${sp ? `
         <div class="room-special-row">
           <button id="btn-room-special" class="btn btn-xs btn-secondary" ${alreadyUsed ? 'disabled' : ''}>
@@ -523,6 +518,20 @@ function renderCurrentRoom() {
       ` : ''}
     </div>
   `;
+
+  const connBtn = $('btn-use-connector');
+  if (connBtn) {
+    connBtn.addEventListener('click', () => {
+      socket.emit('game:move', { useConnector: true }, (res) => {
+        if (res && !res.ok) {
+          showMoveMsg(res.error);
+        } else if (res && res.floor) {
+          viewingFloor = res.floor;
+          renderFloorTabs();
+        }
+      });
+    });
+  }
 
   const spBtn = $('btn-room-special');
   if (spBtn && !alreadyUsed) {

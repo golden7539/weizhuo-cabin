@@ -230,23 +230,46 @@ function findTile(room, floor, x, y) {
   return room.tiles.find((t) => t.floor === floor && t.x === x && t.y === y);
 }
 
+function pickWeightedRoomIndex(deck, floor) {
+  const candidates = [];
+  let totalWeight = 0;
+  for (let i = 0; i < deck.length; i++) {
+    if (deck[i].floors.includes(floor)) {
+      const w = Number(deck[i].weight) || 1;
+      candidates.push({ idx: i, w });
+      totalWeight += w;
+    }
+  }
+  if (candidates.length === 0) return -1;
+  let r = Math.random() * totalWeight;
+  for (const c of candidates) {
+    r -= c.w;
+    if (r <= 0) return c.idx;
+  }
+  return candidates[candidates.length - 1].idx;
+}
+
 function revealRoomTile(room, floor, x, y) {
   const existing = findTile(room, floor, x, y);
   if (existing) return { tile: existing, isNew: false };
 
-  let deckIdx = room.roomDeck.findIndex((r) => r.floors.includes(floor));
+  const deckIdx = pickWeightedRoomIndex(room.roomDeck, floor);
   if (deckIdx === -1) {
-    // 如果該樓層牌抽完了，生成一個通用房間
+    // 該樓層牌抽完時的通用空房間（不會強制中斷移動）
     const fallback = {
       id: `extra_${floor}_${x}_${y}`,
+      image: null,
       name: floor === 'upper' ? '空蕩包廂' : floor === 'basement' ? '角落儲藏區' : '閒置桌區',
       floor,
       x,
       y,
       icon: '🏚️',
-      cardType: 'event',
-      description: '積滿灰塵的備用空間，看起來之前拿來堆紙箱。',
-      isStairs: false
+      cardType: null,
+      triggered: true,
+      description: '積滿灰塵的空房間，可以直接繼續通行。',
+      isStairs: false,
+      special: null,
+      connectsTo: null
     };
     room.tiles.push(fallback);
     return { tile: fallback, isNew: true };
@@ -262,11 +285,31 @@ function revealRoomTile(room, floor, x, y) {
     y,
     icon: drawn.icon,
     cardType: drawn.cardType,
+    triggered: drawn.cardType === null,
     description: drawn.description,
-    isStairs: false,
-    special: drawn.special || null
+    isStairs: Boolean(drawn.isStairs),
+    special: drawn.special || null,
+    connectsTo: drawn.connectsTo ? { ...drawn.connectsTo } : null
   };
   room.tiles.push(newTile);
+
+  // 若開出了「老舊貨梯」，讓地下室倉儲口也能雙向搭貨梯回這一格！
+  if (newTile.id === 'r_elevator') {
+    const base = findTile(room, 'basement', 0, 0);
+    if (base) {
+      base.connectsTo = {
+        floor: newTile.floor,
+        x: newTile.x,
+        y: newTile.y,
+        label: '搭貨梯回樓上'
+      };
+    }
+    addLog(room, `🎉 發現了【🛗 老舊貨梯】！現在可以雙向直達地下室倉儲口了！`, 'system');
+  }
+  if (newTile.id === 'r_collapsed_floor') {
+    addLog(room, `⚠️ 發現了【🕳️ 塌陷的木地板】！現在可以從這裡滑進地下室倉儲口！`, 'system');
+  }
+
   return { tile: newTile, isNew: true };
 }
 
@@ -546,8 +589,8 @@ io.on('connection', (socket) => {
     broadcastRoom(room);
   });
 
-  // 5. 移動或探索新房間（需消耗移動步數，進入新房間會自動抽牌！）
-  socket.on('game:move', ({ dx, dy, targetFloor }, cb) => {
+  // 5. 移動或探索新房間（空房間/已觸發房間可繼續走；未觸發的事件/道具/預兆房會自動抽牌並立刻停下！）
+  socket.on('game:move', ({ dx, dy, useConnector }, cb) => {
     const ctx = findPlayerContext(socket.id);
     if (!ctx || (ctx.room.phase !== 'explore' && ctx.room.phase !== 'haunt')) return;
     const { room, player } = ctx;
@@ -557,13 +600,25 @@ io.on('connection', (socket) => {
       return;
     }
 
-    // 樓層切換（只能在 (0, 0) 樓梯口）
-    if (targetFloor && ['upper', 'ground', 'basement'].includes(targetFloor)) {
-      if (player.x !== 0 || player.y !== 0 || player.floor === targetFloor) return;
-      player.floor = targetFloor;
+    // 透過目前所在房間的樓梯 / 貨梯 / 破洞切換樓層
+    if (useConnector) {
+      const curTile = findTile(room, player.floor, player.x, player.y);
+      if (!curTile || !curTile.connectsTo) {
+        if (cb) cb({ ok: false, error: '目前這間房間沒有通往其他樓層的通道。' });
+        return;
+      }
+      const dst = curTile.connectsTo;
+      player.floor = dst.floor;
+      player.x = dst.x;
+      player.y = dst.y;
       player.movesLeft -= 1;
-      const floorNames = { upper: '二樓包廂區', ground: '一樓營業區', basement: '地下室倉儲區' };
-      addLog(room, `「${player.name}」走樓梯前往「${floorNames[targetFloor]}」（剩餘 ${player.movesLeft} 步）。`, 'move');
+      const dstTile = findTile(room, dst.floor, dst.x, dst.y);
+      addLog(
+        room,
+        `「${player.name}」透過【${curTile.icon} ${curTile.name}】前往了【${dstTile ? dstTile.icon + ' ' + dstTile.name : dst.floor}】（剩餘 ${player.movesLeft} 步）。`,
+        'move'
+      );
+      if (cb) cb({ ok: true, floor: dst.floor });
       broadcastRoom(room);
       return;
     }
@@ -581,15 +636,31 @@ io.on('connection', (socket) => {
     player.movesLeft -= 1;
 
     const { tile, isNew } = revealRoomTile(room, player.floor, nx, ny);
-    if (isNew) {
-      addLog(room, `「${player.name}」推開門，發現了新房間【${tile.icon} ${tile.name}】！（剩餘 ${player.movesLeft} 步）`, 'move');
-      // 進入新房間自動抽取對應卡牌（事件 / 道具 / 預兆）
-      if (tile.cardType && ['event', 'item', 'omen'].includes(tile.cardType)) {
-        performCardDraw(room, player, tile.cardType, true);
-      }
+    const shouldTrigger = Boolean(tile.cardType && ['event', 'item', 'omen'].includes(tile.cardType) && !tile.triggered);
+
+    if (shouldTrigger) {
+      tile.triggered = true;
+      player.movesLeft = 0; // ★ 遇到未觸發的事件/道具/預兆房立刻停下腳步！
+      addLog(
+        room,
+        `「${player.name}」${isNew ? '發現並進入' : '進入'}了【${tile.icon} ${tile.name}】，自動觸發抽牌並停下腳步！`,
+        'move'
+      );
+      performCardDraw(room, player, tile.cardType, true);
+    } else if (isNew) {
+      addLog(
+        room,
+        `「${player.name}」推開門，發現了空房間【${tile.icon} ${tile.name}】（可繼續移動，剩餘 ${player.movesLeft} 步）。`,
+        'move'
+      );
     } else {
-      addLog(room, `「${player.name}」移動到【${tile.icon} ${tile.name}】（剩餘 ${player.movesLeft} 步）。`, 'move');
+      addLog(
+        room,
+        `「${player.name}」經過【${tile.icon} ${tile.name}】（可繼續移動，剩餘 ${player.movesLeft} 步）。`,
+        'move'
+      );
     }
+    if (cb) cb({ ok: true });
     broadcastRoom(room);
   });
 
