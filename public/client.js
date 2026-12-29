@@ -534,12 +534,27 @@ function renderMap() {
           })
           .join('');
 
+      const objBadges = [];
+      if (state.hauntSummary && (state.phase === 'haunt' || state.phase === 'ended')) {
+        const hs = state.hauntSummary;
+        const isMeTraitor = !hs.coop && me && hs.traitorPlayerId === me.playerId;
+        const myTargets = isMeTraitor ? (hs.traitorTargets || []) : (hs.survivorTargets || []);
+        myTargets.forEach((t) => {
+          if (t.floor === viewingFloor && t.x === x && t.y === y) {
+            objBadges.push(
+              `<span class="tile-obj-badge ${t.done ? 'done' : (isMeTraitor ? 'traitor' : 'survivor')}" title="${t.label}">${t.done ? '✓' : (isMeTraitor ? '🔪 目標' : '🛡️ 目標')}</span>`
+            );
+          }
+        });
+      }
+
       if (tile) {
         cell.innerHTML = `
           ${renderDoorBars(tile.doors)}
           <div>
             <div class="tile-name">${tile.icon} ${tile.name}</div>
             <div class="tile-type">${tile.cardType ? `${typeLabel[tile.cardType]}${tile.triggered ? '✓' : '!'}` : tile.connectsTo ? '通道' : ''}</div>
+            ${objBadges.length ? `<div class="tile-obj-row">${objBadges.join('')}</div>` : ''}
           </div>
           <div class="tile-tokens">${tokensHtml}</div>
         `;
@@ -816,9 +831,12 @@ function renderManual() {
             </div>
             ${hs.deadlineRound ? `<div class="tiny" style="color:#ffd43b;margin-top:4px">⏱ 對抗限時：第 ${state.round} / ${hs.deadlineRound} 輪（超時判叛徒勝）</div>` : ''}`
         }
+        <div class="target-checklist" id="haunt-target-list"></div>
         ${isEnded
           ? `<div class="ht-role ${hs.winner === 'survivors' ? 'coop' : 'traitor'}" style="margin-top:8px">🏁 ${hs.winReason || '遊戲已結束'}</div>`
-          : `<button id="btn-attempt-obj" class="btn btn-primary btn-sm btn-block" style="margin-top:8px">🎲 ${myActionLabel}（本輪限 1 次）</button>`
+          : (getMe() && getMe().activeTargetLabel
+              ? `<button id="btn-attempt-obj" class="btn btn-danger btn-sm btn-block" style="margin-top:8px">🎲 在此執行互動：${getMe().activeTargetLabel}</button>`
+              : `<div class="tiny muted" style="margin-top:8px;text-align:center">🚶 請先移動到上方發光目標格，才能執行劇本互動</div>`)
         }
         <div id="obj-msg" class="tiny" style="color:#ff9482;margin-top:4px"></div>
       </div>
@@ -828,6 +846,31 @@ function renderManual() {
     <div class="manual-section"><strong>明確勝利條件：</strong>${m.guide.objective}</div>
     <div class="manual-section"><strong>特殊規則：</strong>${m.guide.specialRule}</div>
   `;
+
+  const tList = $('haunt-target-list');
+  if (tList && hs) {
+    const statLabels = { speed: '速度', might: '力量', sanity: '理智', knowledge: '知識' };
+    const myTargets = (!hs.coop && m.isTraitor) ? (hs.traitorTargets || []) : (hs.survivorTargets || []);
+    tList.innerHTML = '';
+    myTargets.forEach((t) => {
+      const row = document.createElement('div');
+      row.className = `target-item ${t.done ? 'done' : ''}`;
+      row.innerHTML = `
+        <div class="target-info">
+          <strong>${t.done ? '✅' : '📍'} ${t.label}</strong>
+          <span class="tiny muted">${FLOOR_NAMES[t.floor] || t.floor} (${t.x},${t.y}) · ${statLabels[t.stat] || t.stat} ${t.target}+${t.done ? `（${t.doneBy || '已完成'}）` : ''}</span>
+        </div>
+        <button type="button" class="btn btn-xs btn-ghost">定位</button>
+      `;
+      row.querySelector('button').addEventListener('click', () => {
+        viewingFloor = t.floor;
+        renderFloorTabs();
+        renderMap();
+        centerMapOnCoord(t.x, t.y);
+      });
+      tList.appendChild(row);
+    });
+  }
 
   const objBtn = $('btn-attempt-obj');
   if (objBtn) {
@@ -967,6 +1010,17 @@ function renderCurrentRoom() {
           : ''
       }
       ${
+        me.activeTargetLabel
+          ? `
+        <div class="room-special-row">
+          <button id="btn-room-haunt-obj" class="btn btn-xs btn-danger">
+            🎲 在此執行劇本互動：${me.activeTargetLabel}
+          </button>
+        </div>
+      `
+          : ''
+      }
+      ${
         sp
           ? `
         <div class="room-special-row">
@@ -991,6 +1045,16 @@ function renderCurrentRoom() {
           viewingFloor = res.floor;
           renderFloorTabs();
         }
+      });
+    });
+  }
+
+  const roomObjBtn = $('btn-room-haunt-obj');
+  if (roomObjBtn) {
+    roomObjBtn.addEventListener('click', () => {
+      audio && audio.playDice();
+      socket.emit('haunt:attemptObjective', {}, (res) => {
+        if (res && !res.ok) showMoveMsg(res.error);
       });
     });
   }
