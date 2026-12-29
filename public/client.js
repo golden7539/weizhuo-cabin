@@ -1,0 +1,463 @@
+const socket = io();
+
+// 穩定的玩家識別碼（重新整理網頁可重連回同一個座位）
+let playerId = localStorage.getItem('weizhuo_player_id');
+if (!playerId) {
+  playerId = `u_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  localStorage.setItem('weizhuo_player_id', playerId);
+}
+
+let state = null;
+let viewingFloor = 'ground';
+
+const $ = (id) => document.getElementById(id);
+
+function showView(viewId) {
+  document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
+  $(viewId).classList.add('active');
+}
+
+function getMe() {
+  if (!state) return null;
+  return state.players.find((p) => p.playerId === playerId) || null;
+}
+
+function getChar(charId) {
+  if (!state || !state.meta) return null;
+  return state.meta.characters.find((c) => c.id === charId) || null;
+}
+
+// 1. 首頁事件
+const savedName = localStorage.getItem('weizhuo_player_name');
+if (savedName) $('input-name').value = savedName;
+
+$('btn-create').addEventListener('click', () => {
+  const name = $('input-name').value.trim() || '房主';
+  localStorage.setItem('weizhuo_player_name', name);
+  $('entry-error').textContent = '';
+  socket.emit('room:create', { playerId, name }, (res) => {
+    if (!res || !res.ok) {
+      $('entry-error').textContent = (res && res.error) || '建立失敗，請再試一次。';
+    } else {
+      localStorage.setItem('weizhuo_last_room', res.code);
+    }
+  });
+});
+
+$('btn-join').addEventListener('click', () => {
+  const name = $('input-name').value.trim() || '旅人';
+  const code = $('input-code').value.trim().toUpperCase();
+  if (!code) {
+    $('entry-error').textContent = '請輸入 5 碼房號。';
+    return;
+  }
+  localStorage.setItem('weizhuo_player_name', name);
+  $('entry-error').textContent = '';
+  socket.emit('room:join', { code, playerId, name }, (res) => {
+    if (!res || !res.ok) {
+      $('entry-error').textContent = (res && res.error) || '加入失敗。';
+    } else {
+      localStorage.setItem('weizhuo_last_room', res.code);
+    }
+  });
+});
+
+$('btn-copy-code').addEventListener('click', () => {
+  if (!state) return;
+  navigator.clipboard?.writeText(state.code).then(() => {
+    $('btn-copy-code').textContent = '已複製';
+    setTimeout(() => ($('btn-copy-code').textContent = '複製'), 1200);
+  });
+});
+
+$('btn-start').addEventListener('click', () => {
+  socket.emit('game:start', {}, (res) => {
+    if (res && !res.ok) alert(res.error);
+  });
+});
+
+$('btn-reset-lobby').addEventListener('click', () => {
+  if (confirm('確定要結束目前這局，回到選角大廳嗎？')) {
+    socket.emit('game:resetToLobby');
+  }
+});
+
+// 2. 樓層切換
+document.querySelectorAll('.floor-tab').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    viewingFloor = btn.dataset.floor;
+    renderFloorTabs();
+    renderMap();
+  });
+});
+
+function renderFloorTabs() {
+  document.querySelectorAll('.floor-tab').forEach((b) => {
+    b.classList.toggle('active', b.dataset.floor === viewingFloor);
+  });
+}
+
+// 3. 移動與換樓層
+document.querySelectorAll('[data-move]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const [dx, dy] = btn.dataset.move.split(',').map(Number);
+    socket.emit('game:move', { dx, dy });
+  });
+});
+
+document.querySelectorAll('[data-jump]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const targetFloor = btn.dataset.jump;
+    socket.emit('game:move', { targetFloor });
+    viewingFloor = targetFloor;
+    renderFloorTabs();
+  });
+});
+
+$('btn-end-turn').addEventListener('click', () => {
+  socket.emit('game:endTurn');
+});
+
+// 4. 右側分頁切換
+function switchSideTab(tabName) {
+  document.querySelectorAll('.side-tab').forEach((t) => {
+    t.classList.toggle('active', t.dataset.tab === tabName);
+  });
+  document.querySelectorAll('.side-content').forEach((c) => {
+    c.classList.toggle('active', c.id === `tab-${tabName}`);
+  });
+}
+
+document.querySelectorAll('.side-tab').forEach((tab) => {
+  tab.addEventListener('click', () => switchSideTab(tab.dataset.tab));
+});
+
+$('btn-open-manual').addEventListener('click', () => switchSideTab('manual'));
+
+// 5. 抽牌、擲骰、測試作祟
+document.querySelectorAll('[data-draw]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    socket.emit('game:drawCard', { type: btn.dataset.draw });
+  });
+});
+
+$('btn-roll').addEventListener('click', () => {
+  const count = Number($('dice-count').value) || 3;
+  const reason = $('dice-reason').value.trim() || '一般檢定';
+  socket.emit('game:rollDice', { count, reason });
+});
+
+$('btn-test-haunt').addEventListener('click', () => {
+  const hauntId = $('test-haunt-select').value;
+  socket.emit('game:triggerHauntTest', { hauntId });
+  switchSideTab('manual');
+});
+
+// 6. 聊天
+$('chat-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const text = $('chat-input').value.trim();
+  if (!text) return;
+  socket.emit('chat:send', { text });
+  $('chat-input').value = '';
+});
+
+// 渲染大廳
+function renderLobby() {
+  showView('view-lobby');
+  $('lobby-code').textContent = state.code;
+  $('lobby-player-count').textContent = `${state.players.length}/6 人`;
+
+  const me = getMe();
+  const isHost = me && me.playerId === state.hostPlayerId;
+  $('btn-start').disabled = !isHost;
+  $('lobby-wait-msg').textContent = isHost ? '隨時可以開始（2～6 人或單人測試都行）' : '等待房主按下開始…';
+
+  const charGrid = $('char-grid');
+  charGrid.innerHTML = '';
+  state.meta.characters.forEach((ch) => {
+    const owner = state.players.find((p) => p.characterId === ch.id);
+    const isMine = owner && owner.playerId === playerId;
+    const isTakenByOther = owner && !isMine;
+
+    const card = document.createElement('div');
+    card.className = `char-card ${isMine ? 'selected' : ''} ${isTakenByOther ? 'taken' : ''}`;
+    card.innerHTML = `
+      <div class="char-card-head">
+        <div class="char-avatar">${ch.avatar}</div>
+        <div>
+          <div><strong>${ch.name}</strong></div>
+          <div class="char-tag">${ch.roleTag}</div>
+        </div>
+      </div>
+      <div class="char-quote">${ch.catchphrase}</div>
+      <div class="tiny muted">${ch.bio}</div>
+      ${owner ? `<div class="char-taken-by">選擇者：${owner.name}${isMine ? '（你）' : ''}</div>` : ''}
+    `;
+    if (!isTakenByOther) {
+      card.addEventListener('click', () => {
+        socket.emit('lobby:selectCharacter', { characterId: ch.id });
+      });
+    }
+    charGrid.appendChild(card);
+  });
+
+  const list = $('lobby-player-list');
+  list.innerHTML = state.players
+    .map((p) => {
+      const ch = getChar(p.characterId);
+      const badge = p.playerId === state.hostPlayerId ? '👑 ' : '';
+      return `<div class="player-chip">${badge}${p.name} ${ch ? `· ${ch.avatar}` : '· 未選角'} ${p.connected ? '' : '(離線)'}</div>`;
+    })
+    .join('');
+}
+
+// 渲染地圖
+function renderMap() {
+  const grid = $('map-grid');
+  grid.innerHTML = '';
+  const me = getMe();
+  const typeLabel = { event: '事件', item: '道具', omen: '預兆' };
+
+  for (let y = -3; y <= 3; y++) {
+    for (let x = -3; x <= 3; x++) {
+      const tile = state.tiles.find((t) => t.floor === viewingFloor && t.x === x && t.y === y);
+      const cell = document.createElement('div');
+      const isMeHere = me && me.floor === viewingFloor && me.x === x && me.y === y;
+      cell.className = `tile-cell ${tile ? 'revealed' : ''} ${isMeHere ? 'is-me' : ''}`;
+
+      const playersHere = state.players.filter((p) => p.floor === viewingFloor && p.x === x && p.y === y);
+      const npcsHere = state.npcs.filter((n) => n.floor === viewingFloor && n.x === x && n.y === y);
+
+      const tokensHtml =
+        playersHere
+          .map((p) => {
+            const ch = getChar(p.characterId);
+            return `<span title="${p.name}${p.isTraitor ? '（叛徒）' : ''}">${ch ? ch.avatar : '🙂'}</span>`;
+          })
+          .join('') +
+        npcsHere
+          .map((n) => `<span class="token-npc" title="NPC：${n.name}">${n.avatar}</span>`)
+          .join('');
+
+      if (tile) {
+        cell.innerHTML = `
+          <div>
+            <div class="tile-name">${tile.icon} ${tile.name}</div>
+            <div class="tile-type">${tile.cardType ? typeLabel[tile.cardType] : tile.isStairs ? '樓梯' : ''}</div>
+          </div>
+          <div class="tile-tokens">${tokensHtml}</div>
+        `;
+      } else {
+        cell.innerHTML = `<div class="tiny muted" style="opacity:0.35">(${x},${y})</div><div class="tile-tokens">${tokensHtml}</div>`;
+      }
+      grid.appendChild(cell);
+    }
+  }
+
+  if (me) {
+    $('my-coord').textContent = `(${me.x},${me.y})`;
+  }
+}
+
+// 渲染我的角色資訊與屬性
+function renderMyPanel() {
+  const me = getMe();
+  if (!me) return;
+  const ch = getChar(me.characterId);
+  const currentTurnPlayer = state.players.find((p) => p.playerId === state.currentTurnPlayerId);
+  const isMyTurn = state.currentTurnPlayerId === playerId;
+
+  $('my-char-card').innerHTML = `
+    <div class="char-card-head" style="margin-bottom:4px">
+      <div class="char-avatar">${ch ? ch.avatar : '🙂'}</div>
+      <div>
+        <div><strong>${me.name}</strong> · ${ch ? ch.name : ''}</div>
+        <div class="tiny ${isMyTurn ? '' : 'muted'}" style="${isMyTurn ? 'color:#e59a3a;font-weight:700' : ''}">
+          ${isMyTurn ? '👉 現在輪到你行動！' : `目前輪到：${currentTurnPlayer ? currentTurnPlayer.name : '-'}`}
+        </div>
+      </div>
+    </div>
+  `;
+
+  const statNames = { speed: '速度', might: '力量', sanity: '理智', knowledge: '知識' };
+  $('my-stats').innerHTML = '';
+  ['speed', 'might', 'sanity', 'knowledge'].forEach((k) => {
+    const idx = me.statsIndex[k] ?? 3;
+    const val = ch ? ch.stats[k].track[idx] : idx;
+    const row = document.createElement('div');
+    row.className = 'stat-row';
+    row.innerHTML = `
+      <span>${statNames[k]} <strong>${val}</strong></span>
+      <span class="stat-btns">
+        <button class="btn btn-xs" data-stat="${k}" data-delta="-1">-</button>
+        <button class="btn btn-xs" data-stat="${k}" data-delta="1">+</button>
+      </span>
+    `;
+    row.querySelectorAll('button').forEach((b) => {
+      b.addEventListener('click', () => {
+        socket.emit('game:adjustStat', { stat: b.dataset.stat, delta: Number(b.dataset.delta) });
+      });
+    });
+    $('my-stats').appendChild(row);
+  });
+
+  if (state.lastCard) {
+    const c = state.lastCard;
+    $('last-card-box').innerHTML = `
+      <div><strong>[${c.typeName}] ${c.icon} ${c.name}</strong>（${c.playerName}）</div>
+      <div class="muted">${c.text}</div>
+      <div style="margin-top:4px;color:#f6c278">${c.effect}</div>
+    `;
+  }
+
+  if (state.lastDice) {
+    const d = state.lastDice;
+    $('last-dice-box').innerHTML = `
+      <strong>${d.playerName}</strong> · ${d.reason}<br/>
+      結果：[${d.results.join(', ')}] ＝ <strong>${d.total} 點</strong>
+    `;
+  }
+
+  $('my-items').innerHTML =
+    me.cards.length === 0
+      ? '<span class="muted">目前空空如也</span>'
+      : me.cards.map((c) => `<span class="card-tag">${c.icon} ${c.name}</span>`).join('');
+
+  // 測試劇本下拉選單
+  const sel = $('test-haunt-select');
+  if (sel.options.length === 0 && state.meta.hauntOptions) {
+    state.meta.hauntOptions.forEach((h) => {
+      const opt = document.createElement('option');
+      opt.value = h.id;
+      opt.textContent = h.title;
+      sel.appendChild(opt);
+    });
+  }
+}
+
+// 渲染秘密手冊（只顯示自己陣營）
+function renderManual() {
+  const box = $('manual-content');
+  if (!state.secretManual) {
+    box.className = 'manual-box';
+    box.innerHTML =
+      '<p class="muted">目前尚未觸發作祟。<br />抽到預兆卡並擲骰失敗後，伺服器會把「叛徒專屬」或「生存者專屬」的秘密手冊單獨傳到這裡。</p>';
+    return;
+  }
+
+  const m = state.secretManual;
+  box.className = `manual-box ${m.isTraitor ? 'traitor' : 'survivor'}`;
+  box.innerHTML = `
+    <span class="manual-badge ${m.isTraitor ? 'traitor' : 'survivor'}">
+      ${m.isTraitor ? '🔪 叛徒秘密手冊（僅你可見）' : '🛡️ 生存者秘密手冊'}
+    </span>
+    <h3>${m.title}</h3>
+    <p class="tiny muted" style="margin:6px 0">${m.triggerText}</p>
+    <div class="manual-section"><strong>陣營定位：</strong>${m.guide.roleTitle}</div>
+    <div class="manual-section"><strong>故事背景：</strong>${m.guide.story}</div>
+    <div class="manual-section"><strong>勝利條件：</strong>${m.guide.objective}</div>
+    <div class="manual-section"><strong>特殊規則：</strong>${m.guide.specialRule}</div>
+  `;
+}
+
+// 渲染次要人物 NPC
+function renderNpcs() {
+  const list = $('npc-list');
+  if (!state.npcs || state.npcs.length === 0) {
+    list.innerHTML = '<p class="muted">作祟開始後，該劇本專屬的次要人物（NPC）會自動出現在這裡與地圖上。</p>';
+    return;
+  }
+
+  const floorNames = { upper: '二樓', ground: '一樓', basement: '地下室' };
+  list.innerHTML = '';
+  state.npcs.forEach((npc) => {
+    const el = document.createElement('div');
+    el.className = 'npc-card';
+    el.innerHTML = `
+      <div class="npc-head">
+        <strong>${npc.avatar} ${npc.name}</strong>
+        <span class="tiny muted">${npc.owner === 'traitor' ? '叛徒操控' : '系統/中立'}</span>
+      </div>
+      <div class="tiny muted">位置：${floorNames[npc.floor] || npc.floor} (${npc.x},${npc.y}) ｜ 狀態：${npc.hp}/${npc.maxHp} ｜ 力量：${npc.power}</div>
+      <div class="tiny" style="margin-top:4px">${npc.description}</div>
+      ${npc.lastQuote ? `<div class="tiny" style="margin-top:4px;color:#fcd34d">💬 ${npc.lastQuote}</div>` : ''}
+      <div class="npc-actions">
+        <button class="btn btn-xs" data-nm="0,-1">↑</button>
+        <button class="btn btn-xs" data-nm="0,1">↓</button>
+        <button class="btn btn-xs" data-nm="-1,0">←</button>
+        <button class="btn btn-xs" data-nm="1,0">→</button>
+        <button class="btn btn-xs" data-hp="-1">血量 -1</button>
+        <button class="btn btn-xs" data-hp="1">血量 +1</button>
+        <button class="btn btn-xs btn-secondary" data-say="1">講台詞</button>
+      </div>
+    `;
+    el.querySelectorAll('[data-nm]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const [dx, dy] = b.dataset.nm.split(',').map(Number);
+        socket.emit('npc:move', { instanceId: npc.instanceId, dx, dy });
+      });
+    });
+    el.querySelectorAll('[data-hp]').forEach((b) => {
+      b.addEventListener('click', () => {
+        socket.emit('npc:adjustHp', { instanceId: npc.instanceId, delta: Number(b.dataset.hp) });
+      });
+    });
+    el.querySelector('[data-say]').addEventListener('click', () => {
+      socket.emit('npc:say', { instanceId: npc.instanceId });
+    });
+    list.appendChild(el);
+  });
+}
+
+// 渲染紀錄與聊天
+function renderLogs() {
+  const feed = $('game-logs');
+  const combined = [];
+  state.logs.slice(0, 25).forEach((l) => combined.push({ html: `<span class="muted">[${l.time}]</span> ${l.text}`, cls: l.type }));
+  if (state.chat && state.chat.length) {
+    state.chat.slice(-15).forEach((c) => combined.push({ html: `<span style="color:#e59a3a">[聊天] ${c.sender}：</span>${c.text}`, cls: 'chat' }));
+  }
+  feed.innerHTML = combined.map((item) => `<div class="log-item ${item.cls}">${item.html}</div>`).join('');
+}
+
+function renderGame() {
+  showView('view-game');
+  $('game-room-code').textContent = state.code;
+  $('game-round').textContent = state.round;
+  $('game-omen').textContent = state.omenCount;
+
+  const isHaunt = state.phase === 'haunt';
+  const badge = $('phase-badge');
+  badge.textContent = isHaunt ? '作祟階段' : '探索階段';
+  badge.classList.toggle('haunt', isHaunt);
+
+  $('haunt-banner').classList.toggle('hidden', !isHaunt);
+  if (isHaunt && state.hauntSummary) {
+    $('haunt-banner-title').textContent = `🚨 ${state.hauntSummary.title}`;
+  }
+
+  const me = getMe();
+  $('btn-reset-lobby').classList.toggle('hidden', !(me && me.playerId === state.hostPlayerId));
+
+  renderFloorTabs();
+  renderMap();
+  renderMyPanel();
+  renderManual();
+  renderNpcs();
+  renderLogs();
+}
+
+socket.on('room:state', (nextState) => {
+  const firstEnterGame = state && state.phase === 'lobby' && nextState.phase === 'explore';
+  state = nextState;
+  if (firstEnterGame) {
+    const me = getMe();
+    if (me) viewingFloor = me.floor;
+  }
+  if (state.phase === 'lobby') {
+    renderLobby();
+  } else {
+    renderGame();
+  }
+});
