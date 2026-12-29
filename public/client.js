@@ -22,6 +22,21 @@ function getMe() {
   return state.players.find((p) => p.playerId === playerId) || null;
 }
 
+
+function getCharStats(ch, variant = 'A') {
+  if (ch && ch.variants) {
+    const v = ch.variants[variant] || ch.variants.A;
+    return v ? v.stats : null;
+  }
+  return ch ? ch.stats : null;
+}
+
+function summarizeVariantStats(ch, variant) {
+  const s = getCharStats(ch, variant);
+  if (!s) return '';
+  return `速 ${s.speed.track[s.speed.start]}｜力 ${s.might.track[s.might.start]}｜理 ${s.sanity.track[s.sanity.start]}｜知 ${s.knowledge.track[s.knowledge.start]}`;
+}
+
 function getChar(charId) {
   if (!state || !state.meta) return null;
   return state.meta.characters.find((c) => c.id === charId) || null;
@@ -179,6 +194,7 @@ function renderLobby() {
     const owner = state.players.find((p) => p.characterId === ch.id);
     const isMine = owner && owner.playerId === playerId;
     const isTakenByOther = owner && !isMine;
+    const activeVariant = isMine ? (owner.variant || 'A') : (owner ? (owner.variant || 'A') : 'A');
 
     const card = document.createElement('div');
     card.className = `char-card ${isMine ? 'selected' : ''} ${isTakenByOther ? 'taken' : ''}`;
@@ -190,13 +206,23 @@ function renderLobby() {
           <div class="char-tag">${ch.roleTag}</div>
         </div>
       </div>
-      <div class="char-quote">${ch.catchphrase}</div>
-      <div class="tiny muted">${ch.bio}</div>
-      ${owner ? `<div class="char-taken-by">選擇者：${owner.name}${isMine ? '（你）' : ''}</div>` : ''}
+      <div class="variant-pills">
+        <button class="btn btn-xs ${activeVariant === 'A' ? 'btn-primary' : 'btn-ghost'}" data-var="A" ${isTakenByOther ? 'disabled' : ''}>A 面</button>
+        <button class="btn btn-xs ${activeVariant === 'B' ? 'btn-primary' : 'btn-ghost'}" data-var="B" ${isTakenByOther ? 'disabled' : ''}>B 面</button>
+      </div>
+      <div class="tiny" style="margin-top:6px;color:#f6c278">${summarizeVariantStats(ch, activeVariant)}</div>
+      <div class="tiny muted" style="margin-top:3px">${ch.variants && ch.variants[activeVariant] ? ch.variants[activeVariant].note : ''}</div>
+      ${owner ? `<div class="char-taken-by">選擇者：${owner.name}${isMine ? '（你）' : ''} · ${activeVariant} 面</div>` : ''}
     `;
     if (!isTakenByOther) {
+      card.querySelectorAll('[data-var]').forEach((vb) => {
+        vb.addEventListener('click', (e) => {
+          e.stopPropagation();
+          socket.emit('lobby:selectCharacter', { characterId: ch.id, variant: vb.dataset.var });
+        });
+      });
       card.addEventListener('click', () => {
-        socket.emit('lobby:selectCharacter', { characterId: ch.id });
+        socket.emit('lobby:selectCharacter', { characterId: ch.id, variant: activeVariant });
       });
     }
     charGrid.appendChild(card);
@@ -272,7 +298,7 @@ function renderMyPanel() {
     <div class="char-card-head" style="margin-bottom:4px">
       <div class="char-avatar">${ch ? ch.avatar : '🙂'}</div>
       <div>
-        <div><strong>${me.name}</strong> · ${ch ? ch.name : ''}</div>
+        <div><strong>${me.name}</strong> · ${ch ? ch.name : ''}（${me.variant || 'A'} 面）</div>
         <div class="tiny ${isMyTurn ? '' : 'muted'}" style="${isMyTurn ? 'color:#e59a3a;font-weight:700' : ''}">
           ${isMyTurn ? '👉 現在輪到你行動！' : `目前輪到：${currentTurnPlayer ? currentTurnPlayer.name : '-'}`}
         </div>
@@ -284,7 +310,7 @@ function renderMyPanel() {
   $('my-stats').innerHTML = '';
   ['speed', 'might', 'sanity', 'knowledge'].forEach((k) => {
     const idx = me.statsIndex[k] ?? 3;
-    const val = ch ? ch.stats[k].track[idx] : idx;
+    const st = getCharStats(ch, me.variant); const val = st ? st[k].track[idx] : idx;
     const row = document.createElement('div');
     row.className = 'stat-row';
     row.innerHTML = `

@@ -681,3 +681,5 @@ input:focus, select:focus {
 .chat-form input {
   flex: 1;
 }
+
+.variant-pills { display: flex; gap: 6px; margin-top: 4px; }

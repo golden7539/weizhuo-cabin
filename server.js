@@ -33,6 +33,15 @@ function shuffle(arr) {
   return copy;
 }
 
+
+function getCharStats(ch, variant = 'A') {
+  if (ch && ch.variants) {
+    const v = ch.variants[variant] || ch.variants.A;
+    return v ? v.stats : null;
+  }
+  return ch ? ch.stats : null;
+}
+
 function generateRoomCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let code = '';
@@ -79,6 +88,7 @@ function createInitialRoom(hostPlayerId, hostName, socketId) {
         socketId,
         name: hostName || '房主',
         characterId: null,
+        variant: 'A',
         connected: true,
         floor: 'ground',
         x: 0,
@@ -136,11 +146,12 @@ function initGameState(room) {
     p.y = 0;
     p.alive = true;
     p.cards = [];
+    const stats = getCharStats(ch, p.variant);
     p.statsIndex = {
-      speed: ch.stats.speed.start,
-      might: ch.stats.might.start,
-      sanity: ch.stats.sanity.start,
-      knowledge: ch.stats.knowledge.start
+      speed: stats.speed.start,
+      might: stats.might.start,
+      sanity: stats.sanity.start,
+      knowledge: stats.knowledge.start
     };
   });
 
@@ -286,6 +297,7 @@ function buildStateForPlayer(room, playerId) {
       playerId: p.playerId,
       name: p.name,
       characterId: p.characterId,
+      variant: p.variant || 'A',
       connected: p.connected,
       floor: p.floor,
       x: p.x,
@@ -377,6 +389,7 @@ io.on('connection', (socket) => {
         socketId: socket.id,
         name: safeName,
         characterId: null,
+        variant: 'A',
         connected: true,
         floor: 'ground',
         x: 0,
@@ -395,7 +408,7 @@ io.on('connection', (socket) => {
   });
 
   // 3. 選擇角色（不重複）
-  socket.on('lobby:selectCharacter', ({ characterId }) => {
+  socket.on('lobby:selectCharacter', ({ characterId, variant }) => {
     const ctx = findPlayerContext(socket.id);
     if (!ctx || ctx.room.phase !== 'lobby') return;
     const { room, player } = ctx;
@@ -404,9 +417,11 @@ io.on('connection', (socket) => {
     const taken = room.players.some((p) => p.playerId !== player.playerId && p.characterId === characterId);
     if (taken) return;
 
+    const chosenVariant = variant === 'B' ? 'B' : 'A';
     player.characterId = characterId;
+    player.variant = chosenVariant;
     const ch = CHARACTERS.find((c) => c.id === characterId);
-    addLog(room, `「${player.name}」選擇了 ${ch.avatar} ${ch.name}。`, 'info');
+    addLog(room, `「${player.name}」選擇了 ${ch.avatar} ${ch.name}（${chosenVariant} 面）。`, 'info');
     broadcastRoom(room);
   });
 
@@ -484,7 +499,7 @@ io.on('connection', (socket) => {
 
     const labels = { speed: '速度', might: '力量', sanity: '理智', knowledge: '知識' };
     const ch = CHARACTERS.find((c) => c.id === player.characterId);
-    const val = ch ? ch.stats[stat].track[next] : next;
+    const st = getCharStats(ch, player.variant); const val = st ? st[stat].track[next] : next;
     addLog(room, `「${player.name}」的${labels[stat]}調整為 ${val}（格數 ${next}/7）。`, 'stat');
     broadcastRoom(room);
   });
