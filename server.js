@@ -8,6 +8,7 @@ const NPC_DEFS = require('./data/npcs');
 const { STARTING_ROOMS, ROOM_DECK } = require('./data/rooms');
 const CARDS = require('./data/cards');
 const HAUNTS = require('./data/haunts');
+const { resolveHauntId } = require('./data/hauntMatrix');
 
 const app = express();
 const server = http.createServer(app);
@@ -187,20 +188,50 @@ function initGameState(room) {
   if (firstPlayer) addLog(room, `輪到「${firstPlayer.name}」的回合（請先擲移動骰）。`, 'turn');
 }
 
-function triggerHaunt(room, triggeringPlayer, forcedHauntId = null) {
-  if (room.phase === 'haunt') return;
-  const ch = CHARACTERS.find((c) => c.id === triggeringPlayer.characterId);
+function triggerHaunt(room, triggeringPlayer, forcedHauntId = null, triggerMeta = null) {
+  if (room.phase === 'haunt' || room.phase === 'ended') return;
+  const resolvedId = forcedHauntId || resolveHauntId(triggerMeta && triggerMeta.roomId, triggerMeta && triggerMeta.omenCardId);
   const hauntDef =
-    (forcedHauntId && HAUNTS.find((h) => h.id === forcedHauntId)) ||
-    (ch && HAUNTS.find((h) => h.id === ch.hauntId)) ||
+    HAUNTS.find((h) => h.id === resolvedId) ||
     HAUNTS[Math.floor(Math.random() * HAUNTS.length)];
 
+  const isCoop = Boolean(hauntDef.coop);
+  const cfg = hauntDef.objectiveConfig || {
+    coop: isCoop,
+    survivorStat: 'knowledge',
+    survivorRollTarget: 4,
+    survivorGoal: 3,
+    survivorActionLabel: '推進解除檢定',
+    traitorStat: 'might',
+    traitorRollTarget: 4,
+    traitorGoal: 3,
+    traitorActionLabel: '推進作祟檢定',
+    roundLimit: isCoop ? 6 : null
+  };
+
   room.phase = 'haunt';
+  room.players.forEach((pl) => { pl.lastHauntActionRound = null; });
   room.haunt = {
+    eventUid: `haunt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     id: hauntDef.id,
     title: hauntDef.title,
     triggerText: hauntDef.triggerText,
-    traitorPlayerId: triggeringPlayer.playerId,
+    coop: isCoop,
+    traitorPlayerId: isCoop ? null : triggeringPlayer.playerId,
+    traitorPlayerName: isCoop ? null : triggeringPlayer.name,
+    triggeredByPlayerName: triggeringPlayer.name,
+    triggeredByRoomName: (triggerMeta && triggerMeta.roomName) || '未知房間',
+    triggeredByOmenName: (triggerMeta && triggerMeta.omenCardName) || '手動測試觸發',
+    objectiveConfig: cfg,
+    survivorProgress: 0,
+    survivorGoal: cfg.survivorGoal || 3,
+    traitorProgress: 0,
+    traitorGoal: cfg.traitorGoal || 3,
+    startRound: room.round,
+    roundLimit: cfg.roundLimit || null,
+    deadlineRound: cfg.roundLimit ? room.round + cfg.roundLimit : null,
+    winner: null,
+    winReason: '',
     startedAt: Date.now()
   };
 
@@ -228,7 +259,7 @@ function triggerHaunt(room, triggeringPlayer, forcedHauntId = null) {
 
   addLog(room, `🚨 作祟觸發！《${hauntDef.title}》開始了！`, 'haunt');
   addLog(room, hauntDef.triggerText, 'haunt');
-  addLog(room, `秘密手冊已分別私訊給「叛徒」與「生存者」，請點開「秘密手冊」分頁查看！`, 'system');
+  addLog(room, isCoop ? `🤝 本劇本為【無叛徒合作危機】！所有玩家請一同合作完成目標！` : `秘密手冊已分別私訊給「叛徒」與「生存者」，請點開「秘密手冊」分頁查看！`, 'system');
   if (room.npcs.length > 0) addLog(room, `次要人物登場：${room.npcs.map((n) => `${n.avatar}${n.name}`).join('、')}`, 'npc');
 }
 
@@ -377,7 +408,13 @@ function performCardDraw(room, player, type) {
       'omen'
     );
     if (hauntRoll.total < room.omenCount) {
-      triggerHaunt(room, player);
+      const triggerTile = findTile(room, player.floor, player.x, player.y);
+      triggerHaunt(room, player, null, {
+        roomId: triggerTile ? triggerTile.id : null,
+        roomName: triggerTile ? `${triggerTile.icon} ${triggerTile.name}` : `${player.floor}(${player.x},${player.y})`,
+        omenCardId: card.id,
+        omenCardName: `${card.icon} ${card.name}`
+      });
     } else {
       addLog(room, `暫時平安無事…但氣氛越來越詭異了。`, 'info');
     }
@@ -438,8 +475,9 @@ function buildStateForPlayer(room, playerId) {
       hauntId: hauntDef.id,
       title: hauntDef.title,
       triggerText: hauntDef.triggerText,
-      isTraitor,
-      guide: isTraitor ? hauntDef.traitorGuide : hauntDef.survivorGuide
+      coop: Boolean(room.haunt.coop),
+      isTraitor: room.haunt.coop ? false : isTraitor,
+      guide: (room.haunt.coop || !isTraitor) ? hauntDef.survivorGuide : hauntDef.traitorGuide
     };
   }
 
@@ -504,7 +542,28 @@ function buildStateForPlayer(room, playerId) {
     npcs: room.npcs,
     lastDice: room.lastDice,
     lastCard: room.lastCard,
-    hauntSummary: room.haunt ? { id: room.haunt.id, title: room.haunt.title, triggerText: room.haunt.triggerText } : null,
+    hauntSummary: room.haunt ? {
+      eventUid: room.haunt.eventUid,
+      id: room.haunt.id,
+      title: room.haunt.title,
+      triggerText: room.haunt.triggerText,
+      coop: Boolean(room.haunt.coop),
+      traitorPlayerId: room.haunt.traitorPlayerId,
+      traitorPlayerName: room.haunt.traitorPlayerName,
+      triggeredByPlayerName: room.haunt.triggeredByPlayerName,
+      triggeredByRoomName: room.haunt.triggeredByRoomName,
+      triggeredByOmenName: room.haunt.triggeredByOmenName,
+      objectiveConfig: room.haunt.objectiveConfig,
+      survivorProgress: room.haunt.survivorProgress,
+      survivorGoal: room.haunt.survivorGoal,
+      traitorProgress: room.haunt.traitorProgress,
+      traitorGoal: room.haunt.traitorGoal,
+      startRound: room.haunt.startRound,
+      roundLimit: room.haunt.roundLimit,
+      deadlineRound: room.haunt.deadlineRound,
+      winner: room.haunt.winner,
+      winReason: room.haunt.winReason
+    } : null,
     secretManual,
     logs: room.logs.slice(0, 30),
     chat: room.chat.slice(-40),
@@ -532,6 +591,20 @@ function advanceTurn(room) {
   if (room.pendingTile || room.turnOrder.length === 0) return;
   room.turnIndex = (room.turnIndex + 1) % room.turnOrder.length;
   if (room.turnIndex === 0) room.round += 1;
+  if (
+    room.phase === 'haunt' &&
+    room.haunt &&
+    room.haunt.coop &&
+    room.haunt.deadlineRound &&
+    room.round > room.haunt.deadlineRound
+  ) {
+    room.phase = 'ended';
+    room.haunt.winner = 'crisis';
+    room.haunt.winReason = `超過 ${room.haunt.roundLimit} 輪限制仍未完成解除（進度 ${room.haunt.survivorProgress}/${room.haunt.survivorGoal}），全員合作失敗！`;
+    addLog(room, `💥 遊戲結束！${room.haunt.winReason}`, 'haunt');
+    broadcastRoom(room);
+    return;
+  }
   const nextPlayer = room.players.find((p) => p.playerId === room.turnOrder[room.turnIndex]);
   if (nextPlayer) nextPlayer.movesLeft = null;
   addLog(room, `⏭ 進入第 ${room.round} 輪，輪到「${nextPlayer ? nextPlayer.name : '下一位'}」行動（請先擲移動骰）。`, 'turn');
@@ -1128,8 +1201,77 @@ io.on('connection', (socket) => {
   socket.on('game:triggerHauntTest', ({ hauntId }) => {
     const ctx = findPlayerContext(socket.id);
     if (!ctx || ctx.room.phase === 'lobby') return;
-    triggerHaunt(ctx.room, ctx.player, hauntId || null);
+    if (ctx.room.phase === 'ended') {
+      ctx.room.phase = 'explore';
+      ctx.room.haunt = null;
+    }
+    const curTile = findTile(ctx.room, ctx.player.floor, ctx.player.x, ctx.player.y);
+    triggerHaunt(ctx.room, ctx.player, hauntId || null, {
+      roomId: curTile ? curTile.id : null,
+      roomName: curTile ? `${curTile.icon} ${curTile.name}` : '測試房間',
+      omenCardId: null,
+      omenCardName: '手動測試觸發'
+    });
     broadcastRoom(ctx.room);
+  });
+
+  socket.on('haunt:attemptObjective', (_payload, cb) => {
+    const ctx = findPlayerContext(socket.id);
+    if (!ctx || ctx.room.phase !== 'haunt' || !ctx.room.haunt) return;
+    const { room, player } = ctx;
+    const h = room.haunt;
+    const cfg = h.objectiveConfig;
+    if (!cfg) return;
+
+    if (player.lastHauntActionRound === room.round) {
+      if (cb) cb({ ok: false, error: '你這一輪已經執行過劇本檢定了，請等下一輪！' });
+      return;
+    }
+    player.lastHauntActionRound = room.round;
+
+    const isTraitor = !h.coop && h.traitorPlayerId === player.playerId;
+    const stat = isTraitor ? (cfg.traitorStat || 'might') : (cfg.survivorStat || 'knowledge');
+    const target = isTraitor ? (cfg.traitorRollTarget || 4) : (cfg.survivorRollTarget || 4);
+    const label = isTraitor ? (cfg.traitorActionLabel || '推進作祟') : (cfg.survivorActionLabel || '推進解除');
+    const statLabels = { speed: '速度', might: '力量', sanity: '理智', knowledge: '知識' };
+
+    const ch = CHARACTERS.find((c) => c.id === player.characterId);
+    const st = getCharStats(ch, player.variant);
+    const dieCount = Math.max(1, Math.min(8, st ? st[stat].track[player.statsIndex[stat] ?? 3] : 3));
+    const roll = rollBetrayalDice(dieCount);
+    const passed = roll.total >= target;
+
+    room.lastDice = {
+      playerName: player.name,
+      reason: `【劇本目標】${label}（${statLabels[stat]} ${dieCount} 顆，需 ≥ ${target}）`,
+      ...roll,
+      time: Date.now()
+    };
+
+    if (passed) {
+      if (isTraitor) h.traitorProgress = Math.min(h.traitorGoal, h.traitorProgress + 1);
+      else h.survivorProgress = Math.min(h.survivorGoal, h.survivorProgress + 1);
+      addLog(room, `✅「${player.name}」執行【${label}】擲出 ${roll.total}（需 ≥ ${target}）成功！進度 +1！`, 'haunt');
+    } else {
+      addLog(room, `❌「${player.name}」執行【${label}】擲出 ${roll.total}（需 ≥ ${target}）未通過，下一輪可再試！`, 'dice');
+    }
+
+    if (!h.coop && h.traitorProgress >= h.traitorGoal) {
+      room.phase = 'ended';
+      h.winner = 'traitor';
+      h.winReason = `叛徒「${h.traitorPlayerName || player.name}」率先完成 ${h.traitorGoal}/${h.traitorGoal} 次作祟目標！`;
+      addLog(room, `🏁 遊戲結束！${h.winReason}`, 'haunt');
+    } else if (h.survivorProgress >= h.survivorGoal) {
+      room.phase = 'ended';
+      h.winner = 'survivors';
+      h.winReason = h.coop
+        ? `全隊在限時內完成 ${h.survivorGoal}/${h.survivorGoal} 次協力目標，成功化解危機！`
+        : `生存者陣營率先完成 ${h.survivorGoal}/${h.survivorGoal} 次解除目標，成功獲勝！`;
+      addLog(room, `🏆 遊戲結束！${h.winReason}`, 'haunt');
+    }
+
+    if (cb) cb({ ok: true, passed, total: roll.total, target });
+    broadcastRoom(room);
   });
 
   socket.on('game:endTurn', () => {
@@ -1138,7 +1280,7 @@ io.on('connection', (socket) => {
     advanceTurn(ctx.room);
   });
 
-  socket.on('npc:move', ({ instanceId, dx, dy }) => {
+  socket.on('npc:move', ({ instanceId, dx, dy, floor }) => {
     const ctx = findPlayerContext(socket.id);
     if (!ctx || ctx.room.phase !== 'haunt') return;
     const { room, player } = ctx;
@@ -1146,8 +1288,14 @@ io.on('connection', (socket) => {
     if (!npc) return;
     const isTraitor = room.haunt && room.haunt.traitorPlayerId === player.playerId;
     if (npc.owner === 'traitor' && !isTraitor && player.playerId !== room.hostPlayerId) return;
-    npc.x = Math.max(-3, Math.min(3, npc.x + Math.max(-1, Math.min(1, Number(dx) || 0))));
-    npc.y = Math.max(-3, Math.min(3, npc.y + Math.max(-1, Math.min(1, Number(dy) || 0))));
+    if (floor && ['upper', 'ground', 'basement'].includes(floor)) {
+      npc.floor = floor;
+      npc.x = 0;
+      npc.y = 0;
+    } else {
+      npc.x = Math.max(-3, Math.min(3, npc.x + Math.max(-1, Math.min(1, Number(dx) || 0))));
+      npc.y = Math.max(-3, Math.min(3, npc.y + Math.max(-1, Math.min(1, Number(dy) || 0))));
+    }
     const tile = findTile(room, npc.floor, npc.x, npc.y);
     addLog(room, `${npc.avatar} ${npc.name} 移動到了${tile ? `【${tile.icon} ${tile.name}】` : `(${npc.x},${npc.y})`}。`, 'npc');
     broadcastRoom(room);

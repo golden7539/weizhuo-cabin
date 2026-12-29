@@ -15,6 +15,8 @@ let mapPanX = 0;
 let mapPanY = 0;
 let mapZoom = 1;
 let mapInitializedCenter = false;
+let lastShownHauntUid = null;
+let initializedHauntUid = false;
 
 const $ = (id) => document.getElementById(id);
 
@@ -350,6 +352,41 @@ $('btn-close-card').addEventListener('click', closeCardModal);
 $('btn-card-ok').addEventListener('click', closeCardModal);
 $('card-detail-modal').addEventListener('click', (e) => {
   if (e.target === $('card-detail-modal')) closeCardModal();
+});
+
+function openHauntTriggerModal(hs) {
+  if (!hs) return;
+  const badge = $('ht-mode-badge');
+  badge.textContent = hs.coop ? '🤝 全店協力危機（無叛徒）' : '🚨 作祟爆發（叛徒對抗）';
+  badge.className = hs.coop ? 'type-pill item' : 'type-pill omen';
+  $('ht-title').textContent = hs.title || '作祟劇本';
+  $('ht-source').innerHTML = `觸發來源：<strong>${hs.triggeredByRoomName || '未知房間'}</strong> × <strong>${hs.triggeredByOmenName || '預兆卡'}</strong><br/>觸發者：${hs.triggeredByPlayerName || '-'}`;
+  $('ht-text').textContent = hs.triggerText || '';
+  const me = getMe();
+  const isMeTraitor = !hs.coop && me && hs.traitorPlayerId === me.playerId;
+  const roleBox = $('ht-role');
+  if (hs.coop) {
+    roleBox.className = 'ht-role coop';
+    roleBox.textContent = `🤝 本劇本沒有叛徒！請全員合作在 ${hs.roundLimit || 6} 輪內完成 ${hs.survivorGoal} 次協力檢定！`;
+  } else if (isMeTraitor) {
+    roleBox.className = 'ht-role traitor';
+    roleBox.textContent = `🔪 你的身分是【叛徒】！快打開秘密手冊查看你的獲勝條件！`;
+  } else {
+    roleBox.className = 'ht-role survivor';
+    roleBox.textContent = `🛡️ 你的身分是【生存者】！叛徒是「${hs.traitorPlayerName || '某位玩家'}」，快打開秘密手冊合作破解！`;
+  }
+  $('haunt-trigger-modal').classList.remove('hidden');
+}
+
+if ($('btn-close-ht')) $('btn-close-ht').addEventListener('click', () => $('haunt-trigger-modal').classList.add('hidden'));
+if ($('btn-ht-manual')) $('btn-ht-manual').addEventListener('click', () => {
+  $('haunt-trigger-modal').classList.add('hidden');
+  switchSideTab('manual');
+});
+if ($('btn-ge-close')) $('btn-ge-close').addEventListener('click', () => $('game-end-modal').classList.add('hidden'));
+if ($('btn-ge-lobby')) $('btn-ge-lobby').addEventListener('click', () => {
+  $('game-end-modal').classList.add('hidden');
+  socket.emit('game:resetToLobby');
 });
 
 // 6. 右側分頁切換
@@ -743,18 +780,65 @@ function renderManual() {
   }
 
   const m = state.secretManual;
-  box.className = `manual-box ${m.isTraitor ? 'traitor' : 'survivor'}`;
+  const hs = state.hauntSummary;
+  const cfg = hs && hs.objectiveConfig;
+  const isEnded = state.phase === 'ended';
+  const badgeText = m.coop
+    ? '🤝 全店協力危機手冊（無叛徒）'
+    : m.isTraitor
+      ? '🔪 叛徒秘密手冊（僅你可見）'
+      : '🛡️ 生存者秘密手冊';
+  const roleCls = m.coop ? 'survivor' : (m.isTraitor ? 'traitor' : 'survivor');
+  const myActionLabel = cfg
+    ? (m.isTraitor ? cfg.traitorActionLabel : cfg.survivorActionLabel)
+    : '執行劇本檢定';
+
+  const survPct = hs ? Math.min(100, Math.round((hs.survivorProgress / Math.max(1, hs.survivorGoal)) * 100)) : 0;
+  const traiPct = hs && !hs.coop ? Math.min(100, Math.round((hs.traitorProgress / Math.max(1, hs.traitorGoal)) * 100)) : 0;
+
+  box.className = `manual-box ${roleCls}`;
   box.innerHTML = `
-    <span class="manual-badge ${m.isTraitor ? 'traitor' : 'survivor'}">
-      ${m.isTraitor ? '🔪 叛徒秘密手冊（僅你可見）' : '🛡️ 生存者秘密手冊'}
-    </span>
+    <span class="manual-badge ${roleCls}">${badgeText}</span>
     <h3>${m.title}</h3>
+    ${hs ? `<p class="tiny" style="color:#f2ca74;margin:4px 0">觸發來源：${hs.triggeredByRoomName || '-'} × ${hs.triggeredByOmenName || '-'}</p>` : ''}
     <p class="tiny muted" style="margin:6px 0">${m.triggerText}</p>
+    ${hs ? `
+      <div class="haunt-progress-box">
+        <div class="hp-row">
+          <span>🛡️ ${hs.coop ? '協力目標進度' : '生存者解除進度'}：<strong>${hs.survivorProgress} / ${hs.survivorGoal}</strong></span>
+          <div class="hp-bar"><div class="hp-fill surv" style="width:${survPct}%"></div></div>
+        </div>
+        ${hs.coop
+          ? `<div class="tiny" style="color:#ffd43b;margin-top:4px">⏱ 限時輪次：第 ${state.round} / ${hs.deadlineRound || '-'} 輪</div>`
+          : `<div class="hp-row" style="margin-top:6px">
+              <span>🔪 叛徒作祟進度：<strong>${hs.traitorProgress} / ${hs.traitorGoal}</strong></span>
+              <div class="hp-bar"><div class="hp-fill trai" style="width:${traiPct}%"></div></div>
+            </div>`
+        }
+        ${isEnded
+          ? `<div class="ht-role ${hs.winner === 'survivors' ? 'coop' : 'traitor'}" style="margin-top:8px">🏁 ${hs.winReason || '遊戲已結束'}</div>`
+          : `<button id="btn-attempt-obj" class="btn btn-primary btn-sm btn-block" style="margin-top:8px">🎲 ${myActionLabel}（本輪限 1 次）</button>`
+        }
+        <div id="obj-msg" class="tiny" style="color:#ff9482;margin-top:4px"></div>
+      </div>
+    ` : ''}
     <div class="manual-section"><strong>陣營定位：</strong>${m.guide.roleTitle}</div>
     <div class="manual-section"><strong>故事背景：</strong>${m.guide.story}</div>
-    <div class="manual-section"><strong>勝利條件：</strong>${m.guide.objective}</div>
+    <div class="manual-section"><strong>明確勝利條件：</strong>${m.guide.objective}</div>
     <div class="manual-section"><strong>特殊規則：</strong>${m.guide.specialRule}</div>
   `;
+
+  const objBtn = $('btn-attempt-obj');
+  if (objBtn) {
+    objBtn.addEventListener('click', () => {
+      audio && audio.playDice();
+      socket.emit('haunt:attemptObjective', {}, (res) => {
+        if (res && !res.ok && $('obj-msg')) {
+          $('obj-msg').textContent = res.error || '';
+        }
+      });
+    });
+  }
 }
 
 // 渲染次要人物 NPC
@@ -787,6 +871,9 @@ function renderNpcs() {
           <button class="btn btn-xs" data-hp="-1">血量 -1</button>
           <button class="btn btn-xs" data-hp="1">血量 +1</button>
           <button class="btn btn-xs btn-secondary" data-say="1">講台詞</button>
+          <button class="btn btn-xs btn-ghost" data-floor="upper">上二樓</button>
+          <button class="btn btn-xs btn-ghost" data-floor="ground">回一樓</button>
+          <button class="btn btn-xs btn-ghost" data-floor="basement">去地下室</button>
         </div>
       </div>
     `;
@@ -803,6 +890,11 @@ function renderNpcs() {
     });
     el.querySelector('[data-say]').addEventListener('click', () => {
       socket.emit('npc:say', { instanceId: npc.instanceId });
+    });
+    el.querySelectorAll('[data-floor]').forEach((b) => {
+      b.addEventListener('click', () => {
+        socket.emit('npc:move', { instanceId: npc.instanceId, floor: b.dataset.floor });
+      });
     });
     list.appendChild(el);
   });
@@ -918,9 +1010,9 @@ function renderGame() {
   $('game-round').textContent = state.round;
   $('game-omen').textContent = state.omenCount;
 
-  const isHaunt = state.phase === 'haunt';
+  const isHaunt = state.phase === 'haunt' || state.phase === 'ended';
   const badge = $('phase-badge');
-  badge.textContent = isHaunt ? '作祟階段' : '探索階段';
+  badge.textContent = state.phase === 'ended' ? '遊戲結束' : (state.phase === 'haunt' ? '作祟階段' : '探索階段');
   badge.classList.toggle('haunt', isHaunt);
 
   $('haunt-banner').classList.toggle('hidden', !isHaunt);
@@ -967,6 +1059,10 @@ socket.on('room:state', (nextState) => {
   if (state.phase === 'lobby') {
     $('pending-tile-modal').classList.add('hidden');
     closeCardModal();
+    if ($('haunt-trigger-modal')) $('haunt-trigger-modal').classList.add('hidden');
+    if ($('game-end-modal')) $('game-end-modal').classList.add('hidden');
+    lastShownHauntUid = null;
+    initializedHauntUid = true;
     renderLobby();
   } else {
     renderGame();
@@ -979,6 +1075,23 @@ socket.on('room:state', (nextState) => {
       lastShownCardUid = state.lastCard.uid;
       audio && audio.playCard(state.lastCard.type);
       openCardModal(state.lastCard, `自動觸發 · ${state.lastCard.playerName}`);
+    }
+    if (!initializedHauntUid) {
+      lastShownHauntUid = state.hauntSummary ? state.hauntSummary.eventUid : null;
+      initializedHauntUid = true;
+    } else if (state.hauntSummary && state.hauntSummary.eventUid && state.hauntSummary.eventUid !== lastShownHauntUid) {
+      lastShownHauntUid = state.hauntSummary.eventUid;
+      audio && audio.playHauntAlarm();
+      openHauntTriggerModal(state.hauntSummary);
+    }
+    if (state.phase === 'ended' && state.hauntSummary) {
+      const hs = state.hauntSummary;
+      $('ge-icon').textContent = hs.winner === 'survivors' ? '🏆' : '💀';
+      $('ge-title').textContent = hs.winner === 'survivors' ? '生存者／全隊獲勝！' : (hs.winner === 'traitor' ? '叛徒獲勝！' : '全員合作失敗…');
+      $('ge-reason').textContent = hs.winReason || '';
+      const me = getMe();
+      $('btn-ge-lobby').classList.toggle('hidden', !(me && me.playerId === state.hostPlayerId));
+      $('game-end-modal').classList.remove('hidden');
     }
   }
 });

@@ -1437,3 +1437,80 @@ button:disabled {
 .party-card-chip.event { border-left: 3px solid #6ea5db; }
 .party-card-chip.item  { border-left: 3px solid #63c49d; }
 .party-card-chip.omen  { border-left: 3px solid #bf85d4; }
+
+/* === v1.2: Haunt Announcement Modal & Objective Progress Tracker === */
+.haunt-announce-box {
+  max-width: 460px;
+  text-align: center;
+  border-color: #e8776a;
+}
+
+.ht-icon {
+  font-size: 46px;
+  margin: 4px 0;
+}
+
+.ht-source {
+  font-size: 13px;
+  color: #f2ca74;
+  background: rgba(212, 164, 77, 0.14);
+  border: 1px solid var(--brass);
+  border-radius: 10px;
+  padding: 8px 10px;
+  margin-top: 8px;
+  line-height: 1.5;
+}
+
+.ht-role {
+  margin-top: 10px;
+  font-size: 14px;
+  font-weight: 800;
+  border-radius: 10px;
+  padding: 9px 12px;
+  line-height: 1.45;
+}
+.ht-role.coop, .ht-role.survivor {
+  background: rgba(44, 122, 91, 0.25);
+  border: 1px solid #63c49d;
+  color: #d5ffec;
+}
+.ht-role.traitor {
+  background: rgba(185, 56, 44, 0.3);
+  border: 1px solid #e8776a;
+  color: #ffe2dc;
+}
+
+.haunt-progress-box {
+  background: #140e0b;
+  border: 1px solid var(--brass);
+  border-radius: 10px;
+  padding: 10px;
+  margin: 10px 0;
+}
+
+.hp-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.hp-bar {
+  width: 100%;
+  height: 10px;
+  background: #2b1f18;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+
+.hp-fill {
+  height: 100%;
+  transition: width 0.25s ease;
+}
+.hp-fill.surv {
+  background: linear-gradient(90deg, #2c7a5b, #63c49d);
+}
+.hp-fill.trai {
+  background: linear-gradient(90deg, #92271d, #e8776a);
+}

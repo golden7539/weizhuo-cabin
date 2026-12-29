@@ -11,7 +11,7 @@
     <!-- 1. 首頁：建立 / 加入房間 -->
     <section id="view-entry" class="view active">
       <div class="entry-card">
-        <div class="brand-badge">廢棄桌遊店 · 蒸氣龐克連線版 v1.1</div>
+        <div class="brand-badge">廢棄桌遊店 · 蒸氣龐克連線版 v1.2</div>
         <h1>圍桌小屋</h1>
         <p class="subtitle">燈管還在閃、珍奶還沒倒、最後一顆米寶好像正在看你。</p>
 
@@ -291,6 +291,38 @@
       <div class="cd-auto hidden" id="cd-auto"></div>
       <div class="modal-actions" style="justify-content:center;margin-top:14px">
         <button id="btn-card-ok" class="btn btn-primary">知道了</button>
+      </div>
+    </div>
+  </div>
+
+  
+  <!-- 全員作祟觸發公告視窗 -->
+  <div id="haunt-trigger-modal" class="modal-backdrop hidden">
+    <div class="modal-card haunt-announce-box">
+      <div class="modal-header">
+        <span id="ht-mode-badge" class="type-pill omen">🚨 作祟爆發</span>
+        <button id="btn-close-ht" class="btn btn-xs btn-ghost">關閉</button>
+      </div>
+      <div class="ht-icon">🚨</div>
+      <h3 id="ht-title">劇本名稱</h3>
+      <div id="ht-source" class="ht-source"></div>
+      <div id="ht-text" class="cd-text"></div>
+      <div id="ht-role" class="ht-role"></div>
+      <div class="modal-actions" style="justify-content:center;margin-top:14px">
+        <button id="btn-ht-manual" class="btn btn-danger">打開我的秘密手冊</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 遊戲結束／勝負結算視窗 -->
+  <div id="game-end-modal" class="modal-backdrop hidden">
+    <div class="modal-card haunt-announce-box">
+      <div class="ht-icon" id="ge-icon">🏆</div>
+      <h3 id="ge-title">遊戲結束！</h3>
+      <div id="ge-reason" class="cd-text" style="text-align:center"></div>
+      <div class="modal-actions" style="justify-content:center;margin-top:14px">
+        <button id="btn-ge-close" class="btn btn-secondary">留在地圖</button>
+        <button id="btn-ge-lobby" class="btn btn-primary hidden">回選角大廳再開一局</button>
       </div>
     </div>
   </div>

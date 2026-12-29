@@ -1,8 +1,5 @@
 /**
- * 50 套作祟劇本（v0.9 齊平原版《山中小屋》第二版數量：50 個劇本，含 5 個無叛徒合作局）
- * - haunt_1～haunt_6 為 6 位朋友專屬初稿
- * - haunt_7～haunt_50 為原版 B 級片感改編之廢棄桌遊店微搞笑通用劇本
- * - 之後你想隨時添加人物或改寫故事，直接改這裡就好！
+ * 圍桌小屋作祟劇本庫（v1.2：全部 50 本劇本均具備可由系統自動追蹤並結算的明確勝利條件與合作模式旗標）
  */
 module.exports = [
   {
@@ -27,14 +24,29 @@ module.exports = [
     "traitorGuide": {
       "roleTitle": "叛徒：加特林｜超頻發條跑者",
       "story": "你背後的黃銅發條轉得比店內吊扇還快，理智早就跟不上你的腳步。現在整個世界都是一場極限快手桌遊，你必須在沙漏漏光前，把三個樓層的『計時鈴』全部拍響，證明你是全店最速玩家。",
-      "objective": "移動到一樓、二樓、地下室各完成 1 次「拍響計時鈴」行動（需擲『速度』檢定 4+；每層限成功 1 次，集滿 3 個即獲勝）。",
-      "specialRule": "超頻衝刺：你的移動距離固定 +1，且擲『速度』檢定失敗時可重骰 1 顆骰子；但因為理智稍低，若你進入鎮店小比熊「年糕」所在格，你本回合會忍不住蹲下來摸狗，無法執行檢定行動。遭遇零食小鬼須做『理智』檢定 3+，失敗本回合少走 1 格。"
+      "objective": "【系統追蹤勝利條件】叛徒在「秘密手冊」點擊「推進作祟（速度）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！",
+      "specialRule": "超頻衝刺：你的移動距離固定 +1，且擲『速度』檢定失敗時可重骰 1 顆骰子；但因為理智稍低，若你進入鎮店小比熊「年糕」所在格，你本回合會忍不住蹲下來摸狗，無法執行檢定行動。遭遇零食小鬼須做『理智』檢定 3+，失敗本回合少走 1 格。",
+      "flavorObjective": "移動到一樓、二樓、地下室各完成 1 次「拍響計時鈴」行動（需擲『速度』檢定 4+；每層限成功 1 次，集滿 3 個即獲勝）。"
     },
     "survivorGuide": {
       "roleTitle": "生存者陣營｜強制降速糾察隊",
       "story": "加特林已經快把店裡的地板磨出火星了！硬追肯定追不上，幸好鎮店小比熊「年糕」正搖著蓬鬆的白尾巴在一樓散步，而二樓還躲著愛搶東西的零食小鬼——只要趁他分心，把背後的發條鑰匙拔掉就沒事了。",
-      "objective": "二選一獲勝：① 與「年糕」同格並以『理智』檢定 3+ 抱起牠，接著與加特林同格進行『速度』或『理智』檢定 4+ 成功安撫他；② 累積成功 2 次「拔除發條」（與加特林同格進行『力量』或『知識』檢定 5+，若年糕在同格則目標降為 3+）。",
-      "specialRule": "撒嬌降速：只要加特林與「年糕」距離 1 格內，加特林的所有檢定少擲 1 顆骰子（最少保留 1 顆）。二樓的零食小鬼可被生存者以『知識』檢定 3+ 誘導，讓它下回合幫忙拖住叛徒。"
+      "objective": "【系統追蹤勝利條件】生存者陣營在「秘密手冊」點擊「推進解除（速度）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！（亦可配合 NPC 血量歸零作劇情演出）",
+      "specialRule": "撒嬌降速：只要加特林與「年糕」距離 1 格內，加特林的所有檢定少擲 1 顆骰子（最少保留 1 顆）。二樓的零食小鬼可被生存者以『知識』檢定 3+ 誘導，讓它下回合幫忙拖住叛徒。",
+      "flavorObjective": "二選一獲勝：① 與「年糕」同格並以『理智』檢定 3+ 抱起牠，接著與加特林同格進行『速度』或『理智』檢定 4+ 成功安撫他；② 累積成功 2 次「拔除發條」（與加特林同格進行『力量』或『知識』檢定 5+，若年糕在同格則目標降為 3+）。"
+    },
+    "coop": false,
+    "objectiveConfig": {
+      "coop": false,
+      "survivorStat": "speed",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "推進解除（速度）",
+      "traitorStat": "speed",
+      "traitorRollTarget": 4,
+      "traitorGoal": 3,
+      "traitorActionLabel": "推進作祟（速度）",
+      "roundLimit": null
     }
   },
   {
@@ -59,14 +71,29 @@ module.exports = [
     "traitorGuide": {
       "roleTitle": "叛徒：陳主任｜終審規則主任",
       "story": "這群人玩桌遊總是跳過說明書直接亂骰，實在太不像話！你雖然跑不快、也搬不動沉重的銅桌，但只要讓規則魔像幫你站台、再請地下室的加班店長簽署核准，整間店就能迎來最完美的行政秩序。",
-      "objective": "在店內完成 3 次「公文用印」（與規則魔像或加班店長同格，或停留在任一樓層指定桌位，執行『知識』檢定 4+；集滿 3 個印章即獲勝）。",
-      "specialRule": "遠距退件：每回合一次，你可指定一名與你同樓層的生存者，對其發起『理智』或『知識』檢定 3+ 的口頭抽查；失敗者被貼上「待補件」標籤，下回合移動 -1 並少擲 1 顆骰子。若遭遇近身攻擊，你可用『知識』代替『力量』防禦。"
+      "objective": "【系統追蹤勝利條件】叛徒在「秘密手冊」點擊「推進作祟（知識）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！",
+      "specialRule": "遠距退件：每回合一次，你可指定一名與你同樓層的生存者，對其發起『理智』或『知識』檢定 3+ 的口頭抽查；失敗者被貼上「待補件」標籤，下回合移動 -1 並少擲 1 顆骰子。若遭遇近身攻擊，你可用『知識』代替『力量』防禦。",
+      "flavorObjective": "在店內完成 3 次「公文用印」（與規則魔像或加班店長同格，或停留在任一樓層指定桌位，執行『知識』檢定 4+；集滿 3 個印章即獲勝）。"
     },
     "survivorGuide": {
       "roleTitle": "生存者陣營｜無紙化通關小隊",
       "story": "陳主任把快樂的桌遊夜變成了地獄公文審查！你們必須搶在第三張印章蓋下前，拆解一樓的規則魔像，或是衝去地下室說服加班店長直接喊「今天休店不審了」，把《原廠一頁簡易規則》奪回來。",
-      "objective": "二選一獲勝：① 在地下室與「加班店長」同格，累積通過 2 次『理智』檢定 4+（說服他宣布提早打烊）；② 在一樓與「規則魔像」同格，通過 2 次『力量』檢定 5+ 或『知識』檢定 4+ 拆解魔像核心。",
-      "specialRule": "快速通關：帶著「待補件」標籤的玩家可放棄 1 次移動，原地做『知識』檢定 3+ 撕掉標籤。生存者在陳主任同格發動『力量』突襲搶公文時，若成功可使他已蓋的印章數 -1（最低 0，整場最多扣 2 次）。"
+      "objective": "【系統追蹤勝利條件】生存者陣營在「秘密手冊」點擊「推進解除（力量）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！（亦可配合 NPC 血量歸零作劇情演出）",
+      "specialRule": "快速通關：帶著「待補件」標籤的玩家可放棄 1 次移動，原地做『知識』檢定 3+ 撕掉標籤。生存者在陳主任同格發動『力量』突襲搶公文時，若成功可使他已蓋的印章數 -1（最低 0，整場最多扣 2 次）。",
+      "flavorObjective": "二選一獲勝：① 在地下室與「加班店長」同格，累積通過 2 次『理智』檢定 4+（說服他宣布提早打烊）；② 在一樓與「規則魔像」同格，通過 2 次『力量』檢定 5+ 或『知識』檢定 4+ 拆解魔像核心。"
+    },
+    "coop": false,
+    "objectiveConfig": {
+      "coop": false,
+      "survivorStat": "might",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "推進解除（力量）",
+      "traitorStat": "knowledge",
+      "traitorRollTarget": 4,
+      "traitorGoal": 3,
+      "traitorActionLabel": "推進作祟（知識）",
+      "roundLimit": null
     }
   },
   {
@@ -91,14 +118,29 @@ module.exports = [
     "traitorGuide": {
       "roleTitle": "叛徒：何大師｜重裝翻桌拳王",
       "story": "什麼先手、什麼順位、什麼資源交換，全都沒有一拳解決來得乾脆！你的鐵臂力大無窮，只要把三個樓層的『展示架』全部捶爛，這場鬧劇就能用最男人的方式畫下句點。",
-      "objective": "二選一獲勝：① 在一樓、二樓、地下室各摧毀 1 座「展示架」（進行『力量』檢定 4+，每層限 1 座）；② 透過近戰擊倒合計 2 名生存者。",
-      "specialRule": "鐵臂震飛：當你與生存者同格並發動『力量』對決獲勝時，可將對方直接撞飛 1 格。因為你『速度』略低，若同樓層有鬼店員在碎唸護桌，你的移動距離固定 -1（最少為 1）。"
+      "objective": "【系統追蹤勝利條件】叛徒在「秘密手冊」點擊「推進作祟（力量）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！",
+      "specialRule": "鐵臂震飛：當你與生存者同格並發動『力量』對決獲勝時，可將對方直接撞飛 1 格。因為你『速度』略低，若同樓層有鬼店員在碎唸護桌，你的移動距離固定 -1（最少為 1）。",
+      "flavorObjective": "二選一獲勝：① 在一樓、二樓、地下室各摧毀 1 座「展示架」（進行『力量』檢定 4+，每層限 1 座）；② 透過近戰擊倒合計 2 名生存者。"
     },
     "survivorGuide": {
       "roleTitle": "生存者陣營｜店內裝潢保衛隊",
       "story": "何大師的力量簡直像裝了兩顆蒸氣鍋爐，千萬別跟他正面硬拚！一樓的鬼店員發誓只要找回地下室那只「失蹤的米寶」，就能啟動防震桌墊結界，把何大師的氣勢徹底壓制下去。",
-      "objective": "前往地下室找到「失蹤的米寶」並以『知識』檢定 3+ 拾起，再將它護送到一樓交給「鬼店員」進行『理智』或『知識』檢定 4+ 啟動防震結界，即可獲勝。",
-      "specialRule": "風箏拉扯：持有「失蹤的米寶」的玩家若被何大師撞飛，米寶會掉落在原地，其他生存者可免費撿起。與鬼店員同格時，生存者本回合可獲得 1 張「氣泡紙護墊」（抵消下一次被擊飛的傷害）。"
+      "objective": "【系統追蹤勝利條件】生存者陣營在「秘密手冊」點擊「推進解除（力量）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！（亦可配合 NPC 血量歸零作劇情演出）",
+      "specialRule": "風箏拉扯：持有「失蹤的米寶」的玩家若被何大師撞飛，米寶會掉落在原地，其他生存者可免費撿起。與鬼店員同格時，生存者本回合可獲得 1 張「氣泡紙護墊」（抵消下一次被擊飛的傷害）。",
+      "flavorObjective": "前往地下室找到「失蹤的米寶」並以『知識』檢定 3+ 拾起，再將它護送到一樓交給「鬼店員」進行『理智』或『知識』檢定 4+ 啟動防震結界，即可獲勝。"
+    },
+    "coop": false,
+    "objectiveConfig": {
+      "coop": false,
+      "survivorStat": "might",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "推進解除（力量）",
+      "traitorStat": "might",
+      "traitorRollTarget": 4,
+      "traitorGoal": 3,
+      "traitorActionLabel": "推進作祟（力量）",
+      "roundLimit": null
     }
   },
   {
@@ -123,14 +165,29 @@ module.exports = [
     "traitorGuide": {
       "roleTitle": "叛徒：熊貓男｜暴走零食掠奪者",
       "story": "肚子好餓！那些標示著『禁止食用』的蒸氣洋芋片與木頭米寶看起來都太香了。趁那群愛管閒事的傢伙反應過來前，跟零食小鬼一起把整間店的存糧通通搬進你的秘密基地吧！",
-      "objective": "在店內搜刮並帶回共 3 份「限量零食袋」（停留在各樓層指定格執行『力量』或『速度』檢定 3+ 即可取得 1 份；集滿 3 份即獲勝）。",
-      "specialRule": "偷吃加成：當你與零食小鬼同格時，你的『力量』檢定 +1 顆骰子；但因為你『理智』與『知識』略低，若生存者對你晃動二樓的鎮店小比熊「年糕」，你必須先過『理智』檢定 4+，失敗本回合只能呆站著看小狗搖尾巴。"
+      "objective": "【系統追蹤勝利條件】叛徒在「秘密手冊」點擊「推進作祟（速度）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！",
+      "specialRule": "偷吃加成：當你與零食小鬼同格時，你的『力量』檢定 +1 顆骰子；但因為你『理智』與『知識』略低，若生存者對你晃動二樓的鎮店小比熊「年糕」，你必須先過『理智』檢定 4+，失敗本回合只能呆站著看小狗搖尾巴。",
+      "flavorObjective": "在店內搜刮並帶回共 3 份「限量零食袋」（停留在各樓層指定格執行『力量』或『速度』檢定 3+ 即可取得 1 份；集滿 3 份即獲勝）。"
     },
     "survivorGuide": {
       "roleTitle": "生存者陣營｜萌犬勸吃拯救隊",
       "story": "熊貓男現在速度又快力氣又大，硬搶零食袋只會被他順手推開。唯一能讓一個理智離線的大胃王停下來的辦法，就是去二樓請出可愛的鎮店小比熊「年糕」，上演一場無敵可愛的轉移注意力大作戰！",
-      "objective": "前往二樓與白色小比熊「年糕」同格，通過『理智』檢定 3+ 說服牠一起行動；接著帶著年糕與熊貓男同格，累計成功 2 次「理性呼喚」（執行『理智』或『知識』檢定 4+，有年糕輔助只需 3+）讓他吐出鑰匙即獲勝。",
-      "specialRule": "假竹葉誘餌：生存者每回合可放棄檢定，改在原地做『知識』檢定 3+ 製作「假竹葉卡」，丟給熊貓男可讓他的『速度』下回合暫時 -1。若在一樓遇見零食小鬼，通過『速度』檢定 3+ 可踢開它的零食袋，取消偷吃加成。"
+      "objective": "【系統追蹤勝利條件】生存者陣營在「秘密手冊」點擊「推進解除（理智）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！（亦可配合 NPC 血量歸零作劇情演出）",
+      "specialRule": "假竹葉誘餌：生存者每回合可放棄檢定，改在原地做『知識』檢定 3+ 製作「假竹葉卡」，丟給熊貓男可讓他的『速度』下回合暫時 -1。若在一樓遇見零食小鬼，通過『速度』檢定 3+ 可踢開它的零食袋，取消偷吃加成。",
+      "flavorObjective": "前往二樓與白色小比熊「年糕」同格，通過『理智』檢定 3+ 說服牠一起行動；接著帶著年糕與熊貓男同格，累計成功 2 次「理性呼喚」（執行『理智』或『知識』檢定 4+，有年糕輔助只需 3+）讓他吐出鑰匙即獲勝。"
+    },
+    "coop": false,
+    "objectiveConfig": {
+      "coop": false,
+      "survivorStat": "sanity",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "推進解除（理智）",
+      "traitorStat": "speed",
+      "traitorRollTarget": 4,
+      "traitorGoal": 3,
+      "traitorActionLabel": "推進作祟（速度）",
+      "roundLimit": null
     }
   },
   {
@@ -155,14 +212,29 @@ module.exports = [
     "traitorGuide": {
       "roleTitle": "叛徒：海尼根｜催眠說書人",
       "story": "打打殺殺太粗魯了，只有完美的沉浸式劇本才能統一整間桌遊店。你的理智宛如平靜的蒸氣茶壺，沒有人能輕易動搖你。只要讓大家安靜坐下來聽你念完三段超長開場白，勝利自然會優雅地降臨。",
-      "objective": "二選一獲勝：① 對生存者累積成功施加 3 次「聽講發呆」標記（同一人可重複，但兩次之間須隔 1 回合）；② 分別與二樓鬼店員及地下室加班店長同格完成 1 次『理智』檢定 4+ 合唱安眠曲。",
-      "specialRule": "溫柔耳語：你免疫一般低於 4 的『理智』擾亂。每回合一次，你可對與你同樓層的生存者發起『理智』對決，獲勝即可貼上 1 個「聽講發呆」標記（目標下回合移動 -1）。但因為你『力量』最低，被近身『力量』攻擊或搶奪時防守少擲 1 顆骰子（最少保留 1 顆）。"
+      "objective": "【系統追蹤勝利條件】叛徒在「秘密手冊」點擊「推進作祟（理智）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！",
+      "specialRule": "溫柔耳語：你免疫一般低於 4 的『理智』擾亂。每回合一次，你可對與你同樓層的生存者發起『理智』對決，獲勝即可貼上 1 個「聽講發呆」標記（目標下回合移動 -1）。但因為你『力量』最低，被近身『力量』攻擊或搶奪時防守少擲 1 顆骰子（最少保留 1 顆）。",
+      "flavorObjective": "二選一獲勝：① 對生存者累積成功施加 3 次「聽講發呆」標記（同一人可重複，但兩次之間須隔 1 回合）；② 分別與二樓鬼店員及地下室加班店長同格完成 1 次『理智』檢定 4+ 合唱安眠曲。"
     },
     "survivorGuide": {
       "roleTitle": "生存者陣營｜強效提神拆鏡組",
       "story": "海尼根的聲音實在太催眠了，連地下室的加班店長都快聽著睡著了！好消息是他力氣是全員最低的瘦弱馬尾男，只要忍住哈欠、或先去二樓找鬼店員借到『防催眠靜音耳塞』，衝上去把他的蒸氣單片鏡摘下來就贏了。",
-      "objective": "累積成功 2 次「摘除單片鏡」（與海尼根同格並發起『力量』檢定 4+，或持有耳塞時改為『速度』／『力量』檢定 3+）；若海尼根被逼入地下室且與加班店長同格，也可改以『知識』檢定 4+ 切斷擴音總開關獲勝。",
-      "specialRule": "耳塞支援：前往二樓與鬼店員同格並通過『知識』檢定 3+，可獲得「靜音耳塞」，自動免疫「聽講發呆」。若有人在海尼根同格喊出「你的馬尾打結了！」，可令他本回合的『理智』防禦暫時 -1 顆骰子（每局限 1 次）。"
+      "objective": "【系統追蹤勝利條件】生存者陣營在「秘密手冊」點擊「推進解除（速度）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！（亦可配合 NPC 血量歸零作劇情演出）",
+      "specialRule": "耳塞支援：前往二樓與鬼店員同格並通過『知識』檢定 3+，可獲得「靜音耳塞」，自動免疫「聽講發呆」。若有人在海尼根同格喊出「你的馬尾打結了！」，可令他本回合的『理智』防禦暫時 -1 顆骰子（每局限 1 次）。",
+      "flavorObjective": "累積成功 2 次「摘除單片鏡」（與海尼根同格並發起『力量』檢定 4+，或持有耳塞時改為『速度』／『力量』檢定 3+）；若海尼根被逼入地下室且與加班店長同格，也可改以『知識』檢定 4+ 切斷擴音總開關獲勝。"
+    },
+    "coop": false,
+    "objectiveConfig": {
+      "coop": false,
+      "survivorStat": "speed",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "推進解除（速度）",
+      "traitorStat": "sanity",
+      "traitorRollTarget": 4,
+      "traitorGoal": 3,
+      "traitorActionLabel": "推進作祟（理智）",
+      "roundLimit": null
     }
   },
   {
@@ -187,14 +259,29 @@ module.exports = [
     "traitorGuide": {
       "roleTitle": "叛徒：右手靜｜精密機率駭客",
       "story": "世人都相信運氣，只有你跟你的右手知道，所有 0、1、2 的落點都能被齒輪角度完美計算！趁規則魔像還在地下室睡覺，快把三個樓層的『蒸氣骰塔』全部微調完畢，讓這間店徹底服從你的機率秩序。",
-      "objective": "在一樓、二樓、地下室各完成 1 次「骰塔校正」（進行『知識』檢定 4+，每層限成功 1 次；集滿 3 個校正即獲勝）。",
-      "specialRule": "右手微調：每回合一次，當同樓層有生存者要擲骰時，你可宣告「精密微調」，使對方該次少擲 1 顆骰子（最少保留 1 顆）。但因你『理智』略低，若同樓層有失蹤的米寶亂入，你每次校正須先過『理智』檢定 3+，否則本回合手抖取消。"
+      "objective": "【系統追蹤勝利條件】叛徒在「秘密手冊」點擊「推進作祟（知識）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！",
+      "specialRule": "右手微調：每回合一次，當同樓層有生存者要擲骰時，你可宣告「精密微調」，使對方該次少擲 1 顆骰子（最少保留 1 顆）。但因你『理智』略低，若同樓層有失蹤的米寶亂入，你每次校正須先過『理智』檢定 3+，否則本回合手抖取消。",
+      "flavorObjective": "在一樓、二樓、地下室各完成 1 次「骰塔校正」（進行『知識』檢定 4+，每層限成功 1 次；集滿 3 個校正即獲勝）。"
     },
     "survivorGuide": {
       "roleTitle": "生存者陣營｜公平擲骰驗收團",
       "story": "右手靜偷偷把桌遊店最神聖的擲骰樂趣改成了作弊機器！幸好二樓躲著一隻掌握原始公平參數的「失蹤的米寶」，只要把牠帶去地下室交給「規則魔像」做驗收，就能抓包右手靜出老千、讓全店骰塔回復正常！",
-      "objective": "二選一獲勝：① 前往二樓找到「失蹤的米寶」以『速度』或『知識』檢定 3+ 拾起，再帶往地下室交給「規則魔像」並通過『知識』檢定 4+ 完成反作弊驗收；② 在右手靜校正過的樓層以『知識』檢定 5+ 反轉校正，累計反轉 2 次即獲勝。",
-      "specialRule": "規則漏洞干擾：與「失蹤的米寶」同格或持有它的玩家，不受「右手微調」減骰效果影響。地下室的規則魔像天生免疫機率修改，在地下室發起的檢定一律不可被叛徒少擲骰子。"
+      "objective": "【系統追蹤勝利條件】生存者陣營在「秘密手冊」點擊「推進解除（速度）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！（亦可配合 NPC 血量歸零作劇情演出）",
+      "specialRule": "規則漏洞干擾：與「失蹤的米寶」同格或持有它的玩家，不受「右手微調」減骰效果影響。地下室的規則魔像天生免疫機率修改，在地下室發起的檢定一律不可被叛徒少擲骰子。",
+      "flavorObjective": "二選一獲勝：① 前往二樓找到「失蹤的米寶」以『速度』或『知識』檢定 3+ 拾起，再帶往地下室交給「規則魔像」並通過『知識』檢定 4+ 完成反作弊驗收；② 在右手靜校正過的樓層以『知識』檢定 5+ 反轉校正，累計反轉 2 次即獲勝。"
+    },
+    "coop": false,
+    "objectiveConfig": {
+      "coop": false,
+      "survivorStat": "speed",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "推進解除（速度）",
+      "traitorStat": "knowledge",
+      "traitorRollTarget": 4,
+      "traitorGoal": 3,
+      "traitorActionLabel": "推進作祟（知識）",
+      "roundLimit": null
     }
   },
   {
@@ -219,14 +306,29 @@ module.exports = [
     "traitorGuide": {
       "roleTitle": "縮小槍工程師",
       "story": "你偷偷調高了蒸氣噴頭壓力，打算把大家變成模型擺進展示櫃。",
-      "objective": "讓所有生存者被年糕撲倒或困住，或完成 3 次知識檢定（目標 5+）鎖死放大閥。",
-      "specialRule": "你的移動速度不受縮小地形影響，且每回合可指揮年糕多移動 1 格。"
+      "objective": "【系統追蹤勝利條件】叛徒在「秘密手冊」點擊「推進作祟（知識）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！",
+      "specialRule": "你的移動速度不受縮小地形影響，且每回合可指揮年糕多移動 1 格。",
+      "flavorObjective": "讓所有生存者被年糕撲倒或困住，或完成 3 次知識檢定（目標 5+）鎖死放大閥。"
     },
     "survivorGuide": {
       "roleTitle": "口袋大小玩家",
       "story": "在被當成會動的棉花糖叼走前，必須搶回放大噴霧。",
-      "objective": "在年糕抓到全員前，集齊 2 個零件並完成速度檢定（目標 5+）啟動放大機。",
-      "specialRule": "躲在桌遊盒旁時，年糕的攻擊檢定承受 -1 懲罰。"
+      "objective": "【系統追蹤勝利條件】生存者陣營在「秘密手冊」點擊「推進解除（速度）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！（亦可配合 NPC 血量歸零作劇情演出）",
+      "specialRule": "躲在桌遊盒旁時，年糕的攻擊檢定承受 -1 懲罰。",
+      "flavorObjective": "在年糕抓到全員前，集齊 2 個零件並完成速度檢定（目標 5+）啟動放大機。"
+    },
+    "coop": false,
+    "objectiveConfig": {
+      "coop": false,
+      "survivorStat": "speed",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "推進解除（速度）",
+      "traitorStat": "knowledge",
+      "traitorRollTarget": 4,
+      "traitorGoal": 3,
+      "traitorActionLabel": "推進作祟（知識）",
+      "roundLimit": null
     }
   },
   {
@@ -245,14 +347,29 @@ module.exports = [
     "traitorGuide": {
       "roleTitle": "黑心系統管理員",
       "story": "你改寫了店內總機的黃銅齒輪，讓機器軍團只聽從你的刷卡聲。",
-      "objective": "啟動規則石像並讓至少 2 名生存者被迫簽下終身會員卡（理智歸零或敗退）。",
-      "specialRule": "每回合開始時，你可以免費為規則石像補充 1 點蒸汽護盾。"
+      "objective": "【系統追蹤勝利條件】叛徒在「秘密手冊」點擊「推進作祟（理智）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！",
+      "specialRule": "每回合開始時，你可以免費為規則石像補充 1 點蒸汽護盾。",
+      "flavorObjective": "啟動規則石像並讓至少 2 名生存者被迫簽下終身會員卡（理智歸零或敗退）。"
     },
     "survivorGuide": {
       "roleTitle": "拔插頭勇者",
       "story": "在被強制續約一百年之前，趕緊去地下室拔掉總電源。",
-      "objective": "前往地下室完成 2 次力量檢定（目標 5+）或知識檢定（目標 6+）關停總機。",
-      "specialRule": "攜帶金屬道具時，對規則石像進行檢定獲得 +1 加成。"
+      "objective": "【系統追蹤勝利條件】生存者陣營在「秘密手冊」點擊「推進解除（力量）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！（亦可配合 NPC 血量歸零作劇情演出）",
+      "specialRule": "攜帶金屬道具時，對規則石像進行檢定獲得 +1 加成。",
+      "flavorObjective": "前往地下室完成 2 次力量檢定（目標 5+）或知識檢定（目標 6+）關停總機。"
+    },
+    "coop": false,
+    "objectiveConfig": {
+      "coop": false,
+      "survivorStat": "might",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "推進解除（力量）",
+      "traitorStat": "sanity",
+      "traitorRollTarget": 4,
+      "traitorGoal": 3,
+      "traitorActionLabel": "推進作祟（理智）",
+      "roundLimit": null
     }
   },
   {
@@ -277,14 +394,29 @@ module.exports = [
     "traitorGuide": {
       "roleTitle": "無薪排班表主謀",
       "story": "只要大家都變成員工，你就再也不用自己收桌遊盒子了。",
-      "objective": "指揮幽靈店員包圍並感染所有生存者，使其體力或理智歸零。",
-      "specialRule": "生存者在與你同一樓層時，每回合需多做 1 次理智檢定（目標 3+）抵抗「加班催眠」。"
+      "objective": "【系統追蹤勝利條件】叛徒在「秘密手冊」點擊「推進作祟（理智）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！",
+      "specialRule": "生存者在與你同一樓層時，每回合需多做 1 次理智檢定（目標 3+）抵抗「加班催眠」。",
+      "flavorObjective": "指揮幽靈店員包圍並感染所有生存者，使其體力或理智歸零。"
     },
     "survivorGuide": {
       "roleTitle": "堅決不簽約的客人",
       "story": "千萬別接過他們遞來的圍裙，快毀掉排班表逃出去。",
-      "objective": "找到並完成 3 次速度或力量檢定（目標 4+）撕毀地下室的打卡鐘。",
-      "specialRule": "當生存者彼此相鄰時，可分攤幽靈店員造成的 1 點傷害。"
+      "objective": "【系統追蹤勝利條件】生存者陣營在「秘密手冊」點擊「推進解除（速度）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！（亦可配合 NPC 血量歸零作劇情演出）",
+      "specialRule": "當生存者彼此相鄰時，可分攤幽靈店員造成的 1 點傷害。",
+      "flavorObjective": "找到並完成 3 次速度或力量檢定（目標 4+）撕毀地下室的打卡鐘。"
+    },
+    "coop": false,
+    "objectiveConfig": {
+      "coop": false,
+      "survivorStat": "speed",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "推進解除（速度）",
+      "traitorStat": "sanity",
+      "traitorRollTarget": 4,
+      "traitorGoal": 3,
+      "traitorActionLabel": "推進作祟（理智）",
+      "roundLimit": null
     }
   },
   {
@@ -303,14 +435,29 @@ module.exports = [
     "traitorGuide": {
       "roleTitle": "鏡面替身設計師",
       "story": "鏡中版本的你比本尊更會算機率，決定親自取代這間店的王座。",
-      "objective": "成功將 2 名生存者拉入鏡中世界（擊倒或累積 3 次對抗勝利）。",
-      "specialRule": "你可消耗 1 次行動與遺失米寶交換位置，製造分身混淆視聽。"
+      "objective": "【系統追蹤勝利條件】叛徒在「秘密手冊」點擊「推進作祟（理智）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！",
+      "specialRule": "你可消耗 1 次行動與遺失米寶交換位置，製造分身混淆視聽。",
+      "flavorObjective": "成功將 2 名生存者拉入鏡中世界（擊倒或累積 3 次對抗勝利）。"
     },
     "survivorGuide": {
       "roleTitle": "破鏡者聯盟",
       "story": "真假難辨的店內只有鏡子上的蒸汽水珠不會說謊。",
-      "objective": "在樓上找到 2 個關鍵線索後，完成 1 次知識檢定（目標 6+）或力量檢定（目標 5+）擊碎主鏡。",
-      "specialRule": "檢驗鏡影前可進行理智檢定（目標 4+），成功則免疫本次反擊。"
+      "objective": "【系統追蹤勝利條件】生存者陣營在「秘密手冊」點擊「推進解除（力量）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！（亦可配合 NPC 血量歸零作劇情演出）",
+      "specialRule": "檢驗鏡影前可進行理智檢定（目標 4+），成功則免疫本次反擊。",
+      "flavorObjective": "在樓上找到 2 個關鍵線索後，完成 1 次知識檢定（目標 6+）或力量檢定（目標 5+）擊碎主鏡。"
+    },
+    "coop": false,
+    "objectiveConfig": {
+      "coop": false,
+      "survivorStat": "might",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "推進解除（力量）",
+      "traitorStat": "sanity",
+      "traitorRollTarget": 4,
+      "traitorGoal": 3,
+      "traitorActionLabel": "推進作祟（理智）",
+      "roundLimit": null
     }
   },
   {
@@ -329,14 +476,29 @@ module.exports = [
     "traitorGuide": {
       "roleTitle": "黑心香料調配師",
       "story": "你認為只有最辛辣的蒸氣才能激發玩家的求生意志。",
-      "objective": "阻止生存者打開排氣扇，直到所有生存者因嗆傷倒下。",
-      "specialRule": "你隨身攜帶防毒銅面罩，完全免疫毒氣造成的每回合扣血。"
+      "objective": "【系統追蹤勝利條件】叛徒在「秘密手冊」點擊「推進作祟（力量）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！",
+      "specialRule": "你隨身攜帶防毒銅面罩，完全免疫毒氣造成的每回合扣血。",
+      "flavorObjective": "阻止生存者打開排氣扇，直到所有生存者因嗆傷倒下。"
     },
     "survivorGuide": {
       "roleTitle": "捂鼻通風小隊",
       "story": "眼淚鼻涕直流不是因為遊戲輸了，是真的要嗆暈了！",
-      "objective": "前往樓上與一樓各修復 1 台排氣扇（速度檢定目標 4+）並逃往出口。",
-      "specialRule": "與另一名生存者同行時，毒氣傷害減免至每 2 回合 1 次。"
+      "objective": "【系統追蹤勝利條件】生存者陣營在「秘密手冊」點擊「推進解除（速度）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！（亦可配合 NPC 血量歸零作劇情演出）",
+      "specialRule": "與另一名生存者同行時，毒氣傷害減免至每 2 回合 1 次。",
+      "flavorObjective": "前往樓上與一樓各修復 1 台排氣扇（速度檢定目標 4+）並逃往出口。"
+    },
+    "coop": false,
+    "objectiveConfig": {
+      "coop": false,
+      "survivorStat": "speed",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "推進解除（速度）",
+      "traitorStat": "might",
+      "traitorRollTarget": 4,
+      "traitorGoal": 3,
+      "traitorActionLabel": "推進作祟（力量）",
+      "roundLimit": null
     }
   },
   {
@@ -355,14 +517,29 @@ module.exports = [
     "traitorGuide": {
       "roleTitle": "狂熱飼料調配員",
       "story": "你把過期能量飲料倒進狗碗，現在只想看年糕把店裡拆個精光。",
-      "objective": "引導年糕擊倒至少 2 名生存者，或讓牠咬壞 3 個核心桌遊櫃。",
-      "specialRule": "年糕優先保護你，且絕不會對你發動攻擊。"
+      "objective": "【系統追蹤勝利條件】叛徒在「秘密手冊」點擊「推進作祟（速度）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！",
+      "specialRule": "年糕優先保護你，且絕不會對你發動攻擊。",
+      "flavorObjective": "引導年糕擊倒至少 2 名生存者，或讓牠咬壞 3 個核心桌遊櫃。"
     },
     "survivorGuide": {
       "roleTitle": "溫柔訓犬特攻隊",
       "story": "別傷害年糕！我們只要找到真正的肉乾和安眠八音盒就能哄牠睡著。",
-      "objective": "收集安眠零食並在年糕旁完成 2 次理智檢定（目標 5+）讓牠冷靜下來。",
-      "specialRule": "使用零食類道具安撫時，檢定可額外獲得 +2 加成。"
+      "objective": "【系統追蹤勝利條件】生存者陣營在「秘密手冊」點擊「推進解除（理智）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！（亦可配合 NPC 血量歸零作劇情演出）",
+      "specialRule": "使用零食類道具安撫時，檢定可額外獲得 +2 加成。",
+      "flavorObjective": "收集安眠零食並在年糕旁完成 2 次理智檢定（目標 5+）讓牠冷靜下來。"
+    },
+    "coop": false,
+    "objectiveConfig": {
+      "coop": false,
+      "survivorStat": "sanity",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "推進解除（理智）",
+      "traitorStat": "speed",
+      "traitorRollTarget": 4,
+      "traitorGoal": 3,
+      "traitorActionLabel": "推進作祟（速度）",
+      "roundLimit": null
     }
   },
   {
@@ -387,14 +564,29 @@ module.exports = [
     "traitorGuide": {
       "roleTitle": "腹語操偶師",
       "story": "你把大家的靈魂寫進了桌遊劇本卡，只要木偶唸完就成真。",
-      "objective": "累積 4 個詛咒回合或讓所有生存者的理智歸零。",
-      "specialRule": "每當木偶唸出台詞，所有非同樓層的生存者需進行理智檢定（目標 3+）。"
+      "objective": "【系統追蹤勝利條件】叛徒在「秘密手冊」點擊「推進作祟（理智）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！",
+      "specialRule": "每當木偶唸出台詞，所有非同樓層的生存者需進行理智檢定（目標 3+）。",
+      "flavorObjective": "累積 4 個詛咒回合或讓所有生存者的理智歸零。"
     },
     "survivorGuide": {
       "roleTitle": "劇本撕毀者",
       "story": "必須在第三幕開始前把那顆會說話的木偶頭拆下來。",
-      "objective": "找到隱藏的剪刀並完成 2 次力量檢定（目標 5+）剪斷操偶線。",
-      "specialRule": "進入木偶所在房間時，首次攻擊檢定可額外重骰 1 次。"
+      "objective": "【系統追蹤勝利條件】生存者陣營在「秘密手冊」點擊「推進解除（力量）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！（亦可配合 NPC 血量歸零作劇情演出）",
+      "specialRule": "進入木偶所在房間時，首次攻擊檢定可額外重骰 1 次。",
+      "flavorObjective": "找到隱藏的剪刀並完成 2 次力量檢定（目標 5+）剪斷操偶線。"
+    },
+    "coop": false,
+    "objectiveConfig": {
+      "coop": false,
+      "survivorStat": "might",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "推進解除（力量）",
+      "traitorStat": "sanity",
+      "traitorRollTarget": 4,
+      "traitorGoal": 3,
+      "traitorActionLabel": "推進作祟（理智）",
+      "roundLimit": null
     }
   },
   {
@@ -419,14 +611,29 @@ module.exports = [
     "traitorGuide": {
       "roleTitle": "米寶帝國攝政王",
       "story": "人類把他們擺在板子上太久了，現在輪到米寶把你踢下桌。",
-      "objective": "指揮米寶大軍擊倒至少 2 名生存者或佔領一樓所有房間。",
-      "specialRule": "每回合你可以在任意房間額外召喚 1 群吵鬧的米寶。"
+      "objective": "【系統追蹤勝利條件】叛徒在「秘密手冊」點擊「推進作祟（理智）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！",
+      "specialRule": "每回合你可以在任意房間額外召喚 1 群吵鬧的米寶。",
+      "flavorObjective": "指揮米寶大軍擊倒至少 2 名生存者或佔領一樓所有房間。"
     },
     "survivorGuide": {
       "roleTitle": "吸塵器救星",
       "story": "踩到這些木頭小人比踩到積木還要痛十倍！",
-      "objective": "集齊 2 個蒸氣濾網並完成 2 次速度檢定（目標 4+）吸光所有米寶。",
-      "specialRule": "站在椅子或高台房間時，免疫本回合的米寶咬腳傷害。"
+      "objective": "【系統追蹤勝利條件】生存者陣營在「秘密手冊」點擊「推進解除（速度）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！（亦可配合 NPC 血量歸零作劇情演出）",
+      "specialRule": "站在椅子或高台房間時，免疫本回合的米寶咬腳傷害。",
+      "flavorObjective": "集齊 2 個蒸氣濾網並完成 2 次速度檢定（目標 4+）吸光所有米寶。"
+    },
+    "coop": false,
+    "objectiveConfig": {
+      "coop": false,
+      "survivorStat": "speed",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "推進解除（速度）",
+      "traitorStat": "sanity",
+      "traitorRollTarget": 4,
+      "traitorGoal": 3,
+      "traitorActionLabel": "推進作祟（理智）",
+      "roundLimit": null
     }
   },
   {
@@ -445,14 +652,29 @@ module.exports = [
     "traitorGuide": {
       "roleTitle": "隱形偷吃共犯",
       "story": "只要你幫忙撒胡椒粉掩護，隱形怪答應分你一半限定版餅乾。",
-      "objective": "協助隱形怪偷光 3 份關鍵物資或擊倒 2 名生存者。",
-      "specialRule": "你可消耗 1 次行動替隱形怪重新隱藏，使本回合攻擊無效。"
+      "objective": "【系統追蹤勝利條件】叛徒在「秘密手冊」點擊「推進作祟（知識）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！",
+      "specialRule": "你可消耗 1 次行動替隱形怪重新隱藏，使本回合攻擊無效。",
+      "flavorObjective": "協助隱形怪偷光 3 份關鍵物資或擊倒 2 名生存者。"
     },
     "survivorGuide": {
       "roleTitle": "麵粉顯影偵探",
       "story": "用麵粉和蒸氣燈照出那隻傢伙的肥腳印！",
-      "objective": "完成 2 次知識檢定（目標 4+）顯影隱形怪，再完成 1 次力量檢定（目標 5+）將其捕捉。",
-      "specialRule": "每次移動後可放棄攻擊，改成在地上撒麵粉使該房獲得 +1 偵測加成。"
+      "objective": "【系統追蹤勝利條件】生存者陣營在「秘密手冊」點擊「推進解除（力量）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！（亦可配合 NPC 血量歸零作劇情演出）",
+      "specialRule": "每次移動後可放棄攻擊，改成在地上撒麵粉使該房獲得 +1 偵測加成。",
+      "flavorObjective": "完成 2 次知識檢定（目標 4+）顯影隱形怪，再完成 1 次力量檢定（目標 5+）將其捕捉。"
+    },
+    "coop": false,
+    "objectiveConfig": {
+      "coop": false,
+      "survivorStat": "might",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "推進解除（力量）",
+      "traitorStat": "knowledge",
+      "traitorRollTarget": 4,
+      "traitorGoal": 3,
+      "traitorActionLabel": "推進作祟（知識）",
+      "roundLimit": null
     }
   },
   {
@@ -475,16 +697,31 @@ module.exports = [
       }
     ],
     "traitorGuide": {
-      "roleTitle": "無叛徒｜全店危機",
+      "roleTitle": "協力隊員（本劇本無叛徒）",
       "story": "本局沒有叛徒！暴走的鍋爐水壓失控，所有人必須聯手堵漏。",
-      "objective": "全體玩家共同承擔危機，若水位滿格或全員倒下則共同落敗。",
-      "specialRule": "每回合水位上升 1 格，淹水樓層移動速度 -1。"
+      "objective": "【無叛徒合作危機】本劇本沒有叛徒！請與所有玩家合作，在 6 輪內累計完成 3 次「協力力量檢定」（擲出 ≥ 4 點）。",
+      "specialRule": "每回合水位上升 1 格，淹水樓層移動速度 -1。",
+      "flavorObjective": "全體玩家共同承擔危機，若水位滿格或全員倒下則共同落敗。"
     },
     "survivorGuide": {
       "roleTitle": "緊急水電義工隊",
       "story": "再不鎖緊閥門，那些限量絕版桌遊就要全泡湯了！",
-      "objective": "全隊合作在 3 個不同樓層各完成 1 次力量或知識檢定（目標 5+）關閉主閥。",
-      "specialRule": "同一房間有 2 名以上玩家時，修復檢定獲得 +2 協力加成。"
+      "objective": "【系統追蹤勝利條件】全隊協力（無叛徒），在 6 輪內於「秘密手冊」點擊「協力力量檢定」，累計成功 3 次（擲出 ≥ 4 點）即可全員獲勝！超時未完成則全員落敗。",
+      "specialRule": "同一房間有 2 名以上玩家時，修復檢定獲得 +2 協力加成。",
+      "flavorObjective": "全隊合作在 3 個不同樓層各完成 1 次力量或知識檢定（目標 5+）關閉主閥。"
+    },
+    "coop": true,
+    "objectiveConfig": {
+      "coop": true,
+      "survivorStat": "might",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "協力力量檢定",
+      "traitorStat": null,
+      "traitorRollTarget": 4,
+      "traitorGoal": 0,
+      "traitorActionLabel": null,
+      "roundLimit": 6
     }
   },
   {
@@ -503,14 +740,29 @@ module.exports = [
     "traitorGuide": {
       "roleTitle": "瘋狂園藝師",
       "story": "你每天偷偷餵牠喝可樂和咖啡，牠現在只認得你的圍裙。",
-      "objective": "用藤蔓捕捉並吞噬至少 2 名生存者，完成植物進化。",
-      "specialRule": "藤蔓可跨 1 格對相鄰房間的生存者發動牽制檢定（力量目標 4+）。"
+      "objective": "【系統追蹤勝利條件】叛徒在「秘密手冊」點擊「推進作祟（力量）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！",
+      "specialRule": "藤蔓可跨 1 格對相鄰房間的生存者發動牽制檢定（力量目標 4+）。",
+      "flavorObjective": "用藤蔓捕捉並吞噬至少 2 名生存者，完成植物進化。"
     },
     "survivorGuide": {
       "roleTitle": "除草劑特派員",
       "story": "這根本不是觀葉植物，是長了牙齒的綠色大胃王！",
-      "objective": "在樓上取得除草蒸氣罐並完成 2 次知識或力量檢定（目標 5+）枯萎主根。",
-      "specialRule": "被藤蔓纏住的玩家可透過速度檢定（目標 4+）掙脫。"
+      "objective": "【系統追蹤勝利條件】生存者陣營在「秘密手冊」點擊「推進解除（力量）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！（亦可配合 NPC 血量歸零作劇情演出）",
+      "specialRule": "被藤蔓纏住的玩家可透過速度檢定（目標 4+）掙脫。",
+      "flavorObjective": "在樓上取得除草蒸氣罐並完成 2 次知識或力量檢定（目標 5+）枯萎主根。"
+    },
+    "coop": false,
+    "objectiveConfig": {
+      "coop": false,
+      "survivorStat": "might",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "推進解除（力量）",
+      "traitorStat": "might",
+      "traitorRollTarget": 4,
+      "traitorGoal": 3,
+      "traitorActionLabel": "推進作祟（力量）",
+      "roundLimit": null
     }
   },
   {
@@ -535,14 +787,29 @@ module.exports = [
     "traitorGuide": {
       "roleTitle": "暗夜公關助手",
       "story": "店長承諾只要幫忙引來足夠客人，就把絕版木盒送給你。",
-      "objective": "協助店長吸取能量，直到生存者全數倒下或理智歸零。",
-      "specialRule": "每當店長對生存者造成傷害，你可為自己恢復 1 點體力。"
+      "objective": "【系統追蹤勝利條件】叛徒在「秘密手冊」點擊「推進作祟（理智）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！",
+      "specialRule": "每當店長對生存者造成傷害，你可為自己恢復 1 點體力。",
+      "flavorObjective": "協助店長吸取能量，直到生存者全數倒下或理智歸零。"
     },
     "survivorGuide": {
       "roleTitle": "大蒜麵包獵人",
       "story": "幸好昨天買的蒜香麵包還沒吃完，快把蒸氣百葉窗拉開！",
-      "objective": "完成 2 次力量檢定（目標 5+）拉開窗簾引入陽光，並擊敗店長（檢定目標 6+）。",
-      "specialRule": "處於陽光房間時，吸血鬼店長的所有攻擊檢定承受 -2 懲罰。"
+      "objective": "【系統追蹤勝利條件】生存者陣營在「秘密手冊」點擊「推進解除（力量）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！（亦可配合 NPC 血量歸零作劇情演出）",
+      "specialRule": "處於陽光房間時，吸血鬼店長的所有攻擊檢定承受 -2 懲罰。",
+      "flavorObjective": "完成 2 次力量檢定（目標 5+）拉開窗簾引入陽光，並擊敗店長（檢定目標 6+）。"
+    },
+    "coop": false,
+    "objectiveConfig": {
+      "coop": false,
+      "survivorStat": "might",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "推進解除（力量）",
+      "traitorStat": "sanity",
+      "traitorRollTarget": 4,
+      "traitorGoal": 3,
+      "traitorActionLabel": "推進作祟（理智）",
+      "roundLimit": null
     }
   },
   {
@@ -561,14 +828,29 @@ module.exports = [
     "traitorGuide": {
       "roleTitle": "狼人陣營領袖",
       "story": "既然每次玩狼人殺都被第一個投出去，不如直接動用利爪。",
-      "objective": "感染或擊倒 2 名生存者，讓全店迎來毛茸茸的新秩序。",
-      "specialRule": "你每回合的力量與速度檢定皆獲得 +1 加成。"
+      "objective": "【系統追蹤勝利條件】叛徒在「秘密手冊」點擊「推進作祟（知識）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！",
+      "specialRule": "你每回合的力量與速度檢定皆獲得 +1 加成。",
+      "flavorObjective": "感染或擊倒 2 名生存者，讓全店迎來毛茸茸的新秩序。"
     },
     "survivorGuide": {
       "roleTitle": "銀幣鑄造小隊",
       "story": "快把櫃檯的紀念銀幣熔成蒸氣護符，但小心別傷到無辜的年糕！",
-      "objective": "收集銀幣並完成 2 次知識檢定（目標 5+）製作銀製鈴鐺，壓制狼人（目標 6+）。",
-      "specialRule": "與年糕同房時，玩家對狼人的理智檢定獲得 +1 加成。"
+      "objective": "【系統追蹤勝利條件】生存者陣營在「秘密手冊」點擊「推進解除（知識）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！（亦可配合 NPC 血量歸零作劇情演出）",
+      "specialRule": "與年糕同房時，玩家對狼人的理智檢定獲得 +1 加成。",
+      "flavorObjective": "收集銀幣並完成 2 次知識檢定（目標 5+）製作銀製鈴鐺，壓制狼人（目標 6+）。"
+    },
+    "coop": false,
+    "objectiveConfig": {
+      "coop": false,
+      "survivorStat": "knowledge",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "推進解除（知識）",
+      "traitorStat": "knowledge",
+      "traitorRollTarget": 4,
+      "traitorGoal": 3,
+      "traitorActionLabel": "推進作祟（知識）",
+      "roundLimit": null
     }
   },
   {
@@ -593,14 +875,29 @@ module.exports = [
     "traitorGuide": {
       "roleTitle": "黑心代購掌櫃",
       "story": "只要把客人推出去頂罪，你就不用自己掏錢退給木乃伊了。",
-      "objective": "讓木乃伊抓到並纏繞所有生存者，使其失去行動能力。",
-      "specialRule": "你可以消耗 1 次行動指派規則石像阻擋出口。"
+      "objective": "【系統追蹤勝利條件】叛徒在「秘密手冊」點擊「推進作祟（速度）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！",
+      "specialRule": "你可以消耗 1 次行動指派規則石像阻擋出口。",
+      "flavorObjective": "讓木乃伊抓到並纏繞所有生存者，使其失去行動能力。"
     },
     "survivorGuide": {
       "roleTitle": "法規退貨調解員",
       "story": "冷靜查出這箱桌遊的收據和缺件清單，講道理才是王道！",
-      "objective": "找到原始收據並完成 2 次知識檢定（目標 5+）完成合法退貨封印木乃伊。",
-      "specialRule": "免疫木乃伊第一次攻擊，只要你主動出示任一張線索卡。"
+      "objective": "【系統追蹤勝利條件】生存者陣營在「秘密手冊」點擊「推進解除（知識）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！（亦可配合 NPC 血量歸零作劇情演出）",
+      "specialRule": "免疫木乃伊第一次攻擊，只要你主動出示任一張線索卡。",
+      "flavorObjective": "找到原始收據並完成 2 次知識檢定（目標 5+）完成合法退貨封印木乃伊。"
+    },
+    "coop": false,
+    "objectiveConfig": {
+      "coop": false,
+      "survivorStat": "knowledge",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "推進解除（知識）",
+      "traitorStat": "speed",
+      "traitorRollTarget": 4,
+      "traitorGoal": 3,
+      "traitorActionLabel": "推進作祟（速度）",
+      "roundLimit": null
     }
   },
   {
@@ -619,14 +916,29 @@ module.exports = [
     "traitorGuide": {
       "roleTitle": "瘋狂桌遊改造師",
       "story": "這是全世界最強大的自動發牌機器人，只是脾氣稍微暴躁了一點。",
-      "objective": "引導拼裝巨人擊倒 2 名生存者，完成機器人測試報告。",
-      "specialRule": "只要在地下室，你就能每回合為規則石像恢復 1 點耐久。"
+      "objective": "【系統追蹤勝利條件】叛徒在「秘密手冊」點擊「推進作祟（力量）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！",
+      "specialRule": "只要在地下室，你就能每回合為規則石像恢復 1 點耐久。",
+      "flavorObjective": "引導拼裝巨人擊倒 2 名生存者，完成機器人測試報告。"
     },
     "survivorGuide": {
       "roleTitle": "絕緣橡膠先鋒隊",
       "story": "牠怕水也怕靜電，快用乾燥的桌遊說明書擋住電弧！",
-      "objective": "完成 2 次速度檢定（目標 5+）誘使巨人觸電，並完成 1 次知識檢定（目標 5+）拆解核心。",
-      "specialRule": "攜帶紙本說明書或木質道具時，受電擊傷害減免 1 點。"
+      "objective": "【系統追蹤勝利條件】生存者陣營在「秘密手冊」點擊「推進解除（速度）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！（亦可配合 NPC 血量歸零作劇情演出）",
+      "specialRule": "攜帶紙本說明書或木質道具時，受電擊傷害減免 1 點。",
+      "flavorObjective": "完成 2 次速度檢定（目標 5+）誘使巨人觸電，並完成 1 次知識檢定（目標 5+）拆解核心。"
+    },
+    "coop": false,
+    "objectiveConfig": {
+      "coop": false,
+      "survivorStat": "speed",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "推進解除（速度）",
+      "traitorStat": "might",
+      "traitorRollTarget": 4,
+      "traitorGoal": 3,
+      "traitorActionLabel": "推進作祟（力量）",
+      "roundLimit": null
     }
   },
   {
@@ -651,14 +963,29 @@ module.exports = [
     "traitorGuide": {
       "roleTitle": "星際觀光導遊",
       "story": "你答應外星訪客只要帶他們抓回兩個樣本，就送你一台反重力滑板。",
-      "objective": "將 2 名生存者傳送進吧檯飛碟，完成星際採集任務。",
-      "specialRule": "每回合可消耗 1 次行動使用光束將目標拉近 1 格。"
+      "objective": "【系統追蹤勝利條件】叛徒在「秘密手冊」點擊「推進作祟（理智）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！",
+      "specialRule": "每回合可消耗 1 次行動使用光束將目標拉近 1 格。",
+      "flavorObjective": "將 2 名生存者傳送進吧檯飛碟，完成星際採集任務。"
     },
     "survivorGuide": {
       "roleTitle": "錫箔帽抵抗軍",
       "story": "戴上用餅乾包裝折成的帽子，干擾他們的雷達訊號！",
-      "objective": "收集 2 個天線零件並完成 2 次知識檢定（目標 5+）逼退飛碟。",
-      "specialRule": "戴上錫箔帽後，免疫外星人造成的首次理智檢定懲罰。"
+      "objective": "【系統追蹤勝利條件】生存者陣營在「秘密手冊」點擊「推進解除（知識）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！（亦可配合 NPC 血量歸零作劇情演出）",
+      "specialRule": "戴上錫箔帽後，免疫外星人造成的首次理智檢定懲罰。",
+      "flavorObjective": "收集 2 個天線零件並完成 2 次知識檢定（目標 5+）逼退飛碟。"
+    },
+    "coop": false,
+    "objectiveConfig": {
+      "coop": false,
+      "survivorStat": "knowledge",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "推進解除（知識）",
+      "traitorStat": "sanity",
+      "traitorRollTarget": 4,
+      "traitorGoal": 3,
+      "traitorActionLabel": "推進作祟（理智）",
+      "roundLimit": null
     }
   },
   {
@@ -677,14 +1004,29 @@ module.exports = [
     "traitorGuide": {
       "roleTitle": "絲線編織狂人",
       "story": "這些蜘蛛絲超適合做限量桌遊收納袋，大家別亂動快來量尺寸！",
-      "objective": "用絲線困住所有生存者，讓他們無法移動超過 1 格並全數敗退。",
-      "specialRule": "你在有絲線的房間內，移動力額外 +1。"
+      "objective": "【系統追蹤勝利條件】叛徒在「秘密手冊」點擊「推進作祟（知識）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！",
+      "specialRule": "你在有絲線的房間內，移動力額外 +1。",
+      "flavorObjective": "用絲線困住所有生存者，讓他們無法移動超過 1 格並全數敗退。"
     },
     "survivorGuide": {
       "roleTitle": "蒸氣熨斗清障隊",
       "story": "雖然這隻蜘蛛很有禮貌，但誰想被包成巨型蠶繭啊！",
-      "objective": "取得高溫蒸氣槍並在樓上完成 2 次力量檢定（目標 5+）剪斷主網。",
-      "specialRule": "與隊友相鄰時，幫助掙脫蛛網的檢定獲得 +1 加成。"
+      "objective": "【系統追蹤勝利條件】生存者陣營在「秘密手冊」點擊「推進解除（力量）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！（亦可配合 NPC 血量歸零作劇情演出）",
+      "specialRule": "與隊友相鄰時，幫助掙脫蛛網的檢定獲得 +1 加成。",
+      "flavorObjective": "取得高溫蒸氣槍並在樓上完成 2 次力量檢定（目標 5+）剪斷主網。"
+    },
+    "coop": false,
+    "objectiveConfig": {
+      "coop": false,
+      "survivorStat": "might",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "推進解除（力量）",
+      "traitorStat": "knowledge",
+      "traitorRollTarget": 4,
+      "traitorGoal": 3,
+      "traitorActionLabel": "推進作祟（知識）",
+      "roundLimit": null
     }
   },
   {
@@ -707,16 +1049,31 @@ module.exports = [
       }
     ],
     "traitorGuide": {
-      "roleTitle": "無叛徒｜全店危機",
+      "roleTitle": "協力隊員（本劇本無叛徒）",
       "story": "本局沒有叛徒！失控的發條懷錶把全店困進無限重開的夜晚。",
-      "objective": "若 6 回合結束前未修正時間，全員將永遠留在開店打烊前的瞬間。",
-      "specialRule": "每 2 回合所有玩家需強制退回上一回合所在房間。"
+      "objective": "【無叛徒合作危機】本劇本沒有叛徒！請與所有玩家合作，在 6 輪內累計完成 3 次「協力速度檢定」（擲出 ≥ 4 點）。",
+      "specialRule": "每 2 回合所有玩家需強制退回上一回合所在房間。",
+      "flavorObjective": "若 6 回合結束前未修正時間，全員將永遠留在開店打烊前的瞬間。"
     },
     "survivorGuide": {
       "roleTitle": "修鐘時間旅人",
       "story": "快記住每回合的齒輪位置，一起把那隻倒著走的布穀鳥按住！",
-      "objective": "在 3 個不同樓層分別完成 1 次知識或速度檢定（目標 5+）校正時鐘。",
-      "specialRule": "每完成 1 處校正，倒數計時可額外延長 1 回合。"
+      "objective": "【系統追蹤勝利條件】全隊協力（無叛徒），在 6 輪內於「秘密手冊」點擊「協力速度檢定」，累計成功 3 次（擲出 ≥ 4 點）即可全員獲勝！超時未完成則全員落敗。",
+      "specialRule": "每完成 1 處校正，倒數計時可額外延長 1 回合。",
+      "flavorObjective": "在 3 個不同樓層分別完成 1 次知識或速度檢定（目標 5+）校正時鐘。"
+    },
+    "coop": true,
+    "objectiveConfig": {
+      "coop": true,
+      "survivorStat": "speed",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "協力速度檢定",
+      "traitorStat": null,
+      "traitorRollTarget": 4,
+      "traitorGoal": 0,
+      "traitorActionLabel": null,
+      "roundLimit": 6
     }
   },
   {
@@ -735,14 +1092,29 @@ module.exports = [
     "traitorGuide": {
       "roleTitle": "香料茶壺女巫",
       "story": "誰叫他們不點店裡的招牌花草茶，變成青蛙正好幫忙抓蚊子！",
-      "objective": "將 3 名生存者變成青蛙（累積 3 次理智檢定失敗）。",
-      "specialRule": "只要茶壺還在沸騰，你的攻擊檢定額外獲得 +1。"
+      "objective": "【系統追蹤勝利條件】叛徒在「秘密手冊」點擊「推進作祟（理智）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！",
+      "specialRule": "只要茶壺還在沸騰，你的攻擊檢定額外獲得 +1。",
+      "flavorObjective": "將 3 名生存者變成青蛙（累積 3 次理智檢定失敗）。"
     },
     "survivorGuide": {
       "roleTitle": "解藥沖泡實習生",
       "story": "快找薄荷葉和檸檬汽水，趕緊在大家長出蹼之前沖出解藥！",
-      "objective": "收集 2 份茶飲材料並在吧檯完成知識檢定（目標 5+）倒掉詛咒茶壺。",
-      "specialRule": "變成青蛙的玩家仍可移動，但改用速度檢定跳躍 2 格逃跑。"
+      "objective": "【系統追蹤勝利條件】生存者陣營在「秘密手冊」點擊「推進解除（知識）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！（亦可配合 NPC 血量歸零作劇情演出）",
+      "specialRule": "變成青蛙的玩家仍可移動，但改用速度檢定跳躍 2 格逃跑。",
+      "flavorObjective": "收集 2 份茶飲材料並在吧檯完成知識檢定（目標 5+）倒掉詛咒茶壺。"
+    },
+    "coop": false,
+    "objectiveConfig": {
+      "coop": false,
+      "survivorStat": "knowledge",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "推進解除（知識）",
+      "traitorStat": "sanity",
+      "traitorRollTarget": 4,
+      "traitorGoal": 3,
+      "traitorActionLabel": "推進作祟（理智）",
+      "roundLimit": null
     }
   },
   {
@@ -767,14 +1139,29 @@ module.exports = [
     "traitorGuide": {
       "roleTitle": "偽裝變形魔",
       "story": "只要模仿大家說「我先擲骰」，就沒人會發現你是冒牌貨。",
-      "objective": "在身分被完全揭穿前，悄悄擊倒 2 名生存者。",
-      "specialRule": "在被成功檢驗身分前，生存者無法主動對你發動力量攻擊。"
+      "objective": "【系統追蹤勝利條件】叛徒在「秘密手冊」點擊「推進作祟（理智）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！",
+      "specialRule": "在被成功檢驗身分前，生存者無法主動對你發動力量攻擊。",
+      "flavorObjective": "在身分被完全揭穿前，悄悄擊倒 2 名生存者。"
     },
     "survivorGuide": {
       "roleTitle": "暗號驗證小組",
       "story": "快問他昨天晚餐吃了什麼，機械尾巴是不會說謊的！",
-      "objective": "完成 2 次理智檢定（目標 4+）拆穿偽裝，再擊敗冒牌貨（目標 6+）。",
-      "specialRule": "每次成功驗證 1 條暗號，所有生存者對叛徒獲得 +1 檢定加成。"
+      "objective": "【系統追蹤勝利條件】生存者陣營在「秘密手冊」點擊「推進解除（理智）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！（亦可配合 NPC 血量歸零作劇情演出）",
+      "specialRule": "每次成功驗證 1 條暗號，所有生存者對叛徒獲得 +1 檢定加成。",
+      "flavorObjective": "完成 2 次理智檢定（目標 4+）拆穿偽裝，再擊敗冒牌貨（目標 6+）。"
+    },
+    "coop": false,
+    "objectiveConfig": {
+      "coop": false,
+      "survivorStat": "sanity",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "推進解除（理智）",
+      "traitorStat": "sanity",
+      "traitorRollTarget": 4,
+      "traitorGoal": 3,
+      "traitorActionLabel": "推進作祟（理智）",
+      "roundLimit": null
     }
   },
   {
@@ -793,14 +1180,29 @@ module.exports = [
     "traitorGuide": {
       "roleTitle": "敲鑼叫醒惡作劇者",
       "story": "你想看看這隻號稱睡了百年的大傢伙，起床氣到底有多驚人。",
-      "objective": "持續吵醒巨獸並引導牠衝撞 2 名生存者出局。",
-      "specialRule": "你可以每回合免費敲擊蒸氣管一次，使巨獸憤怒值 +1。"
+      "objective": "【系統追蹤勝利條件】叛徒在「秘密手冊」點擊「推進作祟（速度）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！",
+      "specialRule": "你可以每回合免費敲擊蒸氣管一次，使巨獸憤怒值 +1。",
+      "flavorObjective": "持續吵醒巨獸並引導牠衝撞 2 名生存者出局。"
     },
     "survivorGuide": {
       "roleTitle": "躡手躡腳搖籃曲隊",
       "story": "噓！別踩到吱吱作響的木板，快把超大號抱枕丟進去哄牠繼續睡。",
-      "objective": "完成 2 次速度或理智檢定（目標 5+）輕輕關閉地下室隔音門。",
-      "specialRule": "在地下室行走時若只移動 1 格，可免除驚動巨獸的檢定。"
+      "objective": "【系統追蹤勝利條件】生存者陣營在「秘密手冊」點擊「推進解除（速度）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！（亦可配合 NPC 血量歸零作劇情演出）",
+      "specialRule": "在地下室行走時若只移動 1 格，可免除驚動巨獸的檢定。",
+      "flavorObjective": "完成 2 次速度或理智檢定（目標 5+）輕輕關閉地下室隔音門。"
+    },
+    "coop": false,
+    "objectiveConfig": {
+      "coop": false,
+      "survivorStat": "speed",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "推進解除（速度）",
+      "traitorStat": "speed",
+      "traitorRollTarget": 4,
+      "traitorGoal": 3,
+      "traitorActionLabel": "推進作祟（速度）",
+      "roundLimit": null
     }
   },
   {
@@ -819,14 +1221,29 @@ module.exports = [
     "traitorGuide": {
       "roleTitle": "熱心證婚司儀",
       "story": "你覺得幫她挑一位生存者當永久牌友，是件既浪漫又省事的好事。",
-      "objective": "讓幽靈新娘成功捕獲 1 名指定生存者或讓全員理智歸零。",
-      "specialRule": "你可消耗 1 次行動替新娘拉近與目標之間 1 格的距離。"
+      "objective": "【系統追蹤勝利條件】叛徒在「秘密手冊」點擊「推進作祟（理智）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！",
+      "specialRule": "你可消耗 1 次行動替新娘拉近與目標之間 1 格的距離。",
+      "flavorObjective": "讓幽靈新娘成功捕獲 1 名指定生存者或讓全員理智歸零。"
     },
     "survivorGuide": {
       "roleTitle": "悔婚逃跑親友團",
       "story": "不是不陪妳玩，是真的要趕末班車啊！快找出遺失的木頭資源卡！",
-      "objective": "幫她找回 2 顆遺失的六面骰並完成理智檢定（目標 5+）讓她安心謝幕。",
-      "specialRule": "將道具交給鬼新娘時，本回合免受任何幽靈攻擊。"
+      "objective": "【系統追蹤勝利條件】生存者陣營在「秘密手冊」點擊「推進解除（理智）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！（亦可配合 NPC 血量歸零作劇情演出）",
+      "specialRule": "將道具交給鬼新娘時，本回合免受任何幽靈攻擊。",
+      "flavorObjective": "幫她找回 2 顆遺失的六面骰並完成理智檢定（目標 5+）讓她安心謝幕。"
+    },
+    "coop": false,
+    "objectiveConfig": {
+      "coop": false,
+      "survivorStat": "sanity",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "推進解除（理智）",
+      "traitorStat": "sanity",
+      "traitorRollTarget": 4,
+      "traitorGoal": 3,
+      "traitorActionLabel": "推進作祟（理智）",
+      "roundLimit": null
     }
   },
   {
@@ -851,14 +1268,29 @@ module.exports = [
     "traitorGuide": {
       "roleTitle": "磁力實驗室主任",
       "story": "這樣就再也不用擔心骰子滾到沙發底下了，哪怕人也被吸在牆上。",
-      "objective": "利用磁力將所有生存者定身並使其體力或速度歸零。",
-      "specialRule": "每回合開始時，距離骰塔 2 格內的金屬攜帶者會被拉近 1 格。"
+      "objective": "【系統追蹤勝利條件】叛徒在「秘密手冊」點擊「推進作祟（速度）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！",
+      "specialRule": "每回合開始時，距離骰塔 2 格內的金屬攜帶者會被拉近 1 格。",
+      "flavorObjective": "利用磁力將所有生存者定身並使其體力或速度歸零。"
     },
     "survivorGuide": {
       "roleTitle": "木頭盾牌突擊隊",
       "story": "把身上所有鐵器丟掉，拿著木頭棋盤衝去拔掉磁力線圈！",
-      "objective": "完成 2 次力量檢定（目標 5+）拔除磁芯或逆轉磁場。",
-      "specialRule": "主動放下金屬道具的玩家，移動時不受磁力拉扯影響。"
+      "objective": "【系統追蹤勝利條件】生存者陣營在「秘密手冊」點擊「推進解除（力量）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！（亦可配合 NPC 血量歸零作劇情演出）",
+      "specialRule": "主動放下金屬道具的玩家，移動時不受磁力拉扯影響。",
+      "flavorObjective": "完成 2 次力量檢定（目標 5+）拔除磁芯或逆轉磁場。"
+    },
+    "coop": false,
+    "objectiveConfig": {
+      "coop": false,
+      "survivorStat": "might",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "推進解除（力量）",
+      "traitorStat": "speed",
+      "traitorRollTarget": 4,
+      "traitorGoal": 3,
+      "traitorActionLabel": "推進作祟（速度）",
+      "roundLimit": null
     }
   },
   {
@@ -883,14 +1315,29 @@ module.exports = [
     "traitorGuide": {
       "roleTitle": "不睡覺的DJ店長",
       "story": "你戴著厚實的隔音耳罩，滿意地看著大家越跳越累。",
-      "objective": "讓音樂盒播放滿 5 回合，或使所有生存者體力歸零倒地。",
-      "specialRule": "生存者在跳舞狀態下，每回合移動距離強制減少 1 格。"
+      "objective": "【系統追蹤勝利條件】叛徒在「秘密手冊」點擊「推進作祟（理智）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！",
+      "specialRule": "生存者在跳舞狀態下，每回合移動距離強制減少 1 格。",
+      "flavorObjective": "讓音樂盒播放滿 5 回合，或使所有生存者體力歸零倒地。"
     },
     "survivorGuide": {
       "roleTitle": "塞耳塞破壞小隊",
       "story": "這首歌超洗腦的！快去樓上把那顆一直響的發條擰斷！",
-      "objective": "完成 2 次理智檢定（目標 4+）抵抗節奏，再完成 1 次力量檢定（目標 5+）關閉音樂盒。",
-      "specialRule": "聽到年糕吠叫時，相鄰玩家可自動解除 1 次催眠狀態。"
+      "objective": "【系統追蹤勝利條件】生存者陣營在「秘密手冊」點擊「推進解除（力量）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！（亦可配合 NPC 血量歸零作劇情演出）",
+      "specialRule": "聽到年糕吠叫時，相鄰玩家可自動解除 1 次催眠狀態。",
+      "flavorObjective": "完成 2 次理智檢定（目標 4+）抵抗節奏，再完成 1 次力量檢定（目標 5+）關閉音樂盒。"
+    },
+    "coop": false,
+    "objectiveConfig": {
+      "coop": false,
+      "survivorStat": "might",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "推進解除（力量）",
+      "traitorStat": "sanity",
+      "traitorRollTarget": 4,
+      "traitorGoal": 3,
+      "traitorActionLabel": "推進作祟（理智）",
+      "roundLimit": null
     }
   },
   {
@@ -909,14 +1356,29 @@ module.exports = [
     "traitorGuide": {
       "roleTitle": "獨吞寶箱的淘金客",
       "story": "這批絕版骰子只夠分給一個人，其他人都先待在鐵閘裡冷靜吧。",
-      "objective": "獨自攜帶寶箱抵達一樓大門，並阻止其他生存者逃脫。",
-      "specialRule": "你熟悉寶箱機關位置，閃避檢定獲得 +1 加成。"
+      "objective": "【系統追蹤勝利條件】叛徒在「秘密手冊」點擊「推進作祟（速度）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！",
+      "specialRule": "你熟悉寶箱機關位置，閃避檢定獲得 +1 加成。",
+      "flavorObjective": "獨自攜帶寶箱抵達一樓大門，並阻止其他生存者逃脫。"
     },
     "survivorGuide": {
       "roleTitle": "撬鎖脫困聯盟",
       "story": "寶箱可以不要，但絕對不能被鎖在滿是灰塵的地下室！",
-      "objective": "先破解鐵閘（速度或力量檢定目標 5+），再搶回寶箱或封鎖叛徒。",
-      "specialRule": "兩人合力推閘門時，檢定目標降低 1 點。"
+      "objective": "【系統追蹤勝利條件】生存者陣營在「秘密手冊」點擊「推進解除（速度）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！（亦可配合 NPC 血量歸零作劇情演出）",
+      "specialRule": "兩人合力推閘門時，檢定目標降低 1 點。",
+      "flavorObjective": "先破解鐵閘（速度或力量檢定目標 5+），再搶回寶箱或封鎖叛徒。"
+    },
+    "coop": false,
+    "objectiveConfig": {
+      "coop": false,
+      "survivorStat": "speed",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "推進解除（速度）",
+      "traitorStat": "speed",
+      "traitorRollTarget": 4,
+      "traitorGoal": 3,
+      "traitorActionLabel": "推進作祟（速度）",
+      "roundLimit": null
     }
   },
   {
@@ -941,14 +1403,29 @@ module.exports = [
     "traitorGuide": {
       "roleTitle": "果凍飼養達人",
       "story": "它們軟綿綿又會幫忙擦桌子，只是偶爾會順便吃掉你的手機。",
-      "objective": "讓史萊姆覆蓋全店 5 個以上房間或吞噬 2 名生存者。",
-      "specialRule": "你每回合可指定 1 隻果凍額外分裂 1 次。"
+      "objective": "【系統追蹤勝利條件】叛徒在「秘密手冊」點擊「推進作祟（速度）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！",
+      "specialRule": "你每回合可指定 1 隻果凍額外分裂 1 次。",
+      "flavorObjective": "讓史萊姆覆蓋全店 5 個以上房間或吞噬 2 名生存者。"
     },
     "survivorGuide": {
       "roleTitle": "海綿吸水大作戰",
       "story": "快拿乾毛巾和蘇打粉！黏呼呼的感覺太令人崩潰了！",
-      "objective": "完成 3 次速度或知識檢定（目標 4+）吸收並中和主果凍。",
-      "specialRule": "成功清理 1 隻果凍時，該玩家立即恢復 1 點理智。"
+      "objective": "【系統追蹤勝利條件】生存者陣營在「秘密手冊」點擊「推進解除（速度）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！（亦可配合 NPC 血量歸零作劇情演出）",
+      "specialRule": "成功清理 1 隻果凍時，該玩家立即恢復 1 點理智。",
+      "flavorObjective": "完成 3 次速度或知識檢定（目標 4+）吸收並中和主果凍。"
+    },
+    "coop": false,
+    "objectiveConfig": {
+      "coop": false,
+      "survivorStat": "speed",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "推進解除（速度）",
+      "traitorStat": "speed",
+      "traitorRollTarget": 4,
+      "traitorGoal": 3,
+      "traitorActionLabel": "推進作祟（速度）",
+      "roundLimit": null
     }
   },
   {
@@ -971,16 +1448,31 @@ module.exports = [
       }
     ],
     "traitorGuide": {
-      "roleTitle": "無叛徒｜全店危機",
+      "roleTitle": "協力隊員（本劇本無叛徒）",
       "story": "本局沒有叛徒！極地寒氣席捲全店，大家必須抱團取暖修復暖爐。",
-      "objective": "若 5 回合內未關閉冷氣或全員凍僵（體力歸零），則全隊失敗。",
-      "specialRule": "每回合單獨行動的玩家需做 1 次力量檢定（目標 4+）避免失溫。"
+      "objective": "【無叛徒合作危機】本劇本沒有叛徒！請與所有玩家合作，在 6 輪內累計完成 3 次「協力力量檢定」（擲出 ≥ 4 點）。",
+      "specialRule": "每回合單獨行動的玩家需做 1 次力量檢定（目標 4+）避免失溫。",
+      "flavorObjective": "若 5 回合內未關閉冷氣或全員凍僵（體力歸零），則全隊失敗。"
     },
     "survivorGuide": {
       "roleTitle": "熱可可急救小隊",
       "story": "年糕縮成一顆毛球發抖了，快點燃樓下的備用暖氣鍋爐！",
-      "objective": "全隊合作完成 2 次力量檢定（目標 5+）關閉冷氣總閥並重啟暖爐。",
-      "specialRule": "玩家彼此相鄰取暖時，免疫當回合的寒氣失溫傷害。"
+      "objective": "【系統追蹤勝利條件】全隊協力（無叛徒），在 6 輪內於「秘密手冊」點擊「協力力量檢定」，累計成功 3 次（擲出 ≥ 4 點）即可全員獲勝！超時未完成則全員落敗。",
+      "specialRule": "玩家彼此相鄰取暖時，免疫當回合的寒氣失溫傷害。",
+      "flavorObjective": "全隊合作完成 2 次力量檢定（目標 5+）關閉冷氣總閥並重啟暖爐。"
+    },
+    "coop": true,
+    "objectiveConfig": {
+      "coop": true,
+      "survivorStat": "might",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "協力力量檢定",
+      "traitorStat": null,
+      "traitorRollTarget": 4,
+      "traitorGoal": 0,
+      "traitorActionLabel": null,
+      "roundLimit": 6
     }
   },
   {
@@ -999,14 +1491,29 @@ module.exports = [
     "traitorGuide": {
       "roleTitle": "倒懸重力操作員",
       "story": "反著走路超有趣的，順便還能把大家口袋裡的硬幣全震出來。",
-      "objective": "維持失重狀態 5 回合，或使 2 名生存者在摔落檢定中出局。",
-      "specialRule": "每回合可免費切換 1 名生存者的重力方向。"
+      "objective": "【系統追蹤勝利條件】叛徒在「秘密手冊」點擊「推進作祟（力量）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！",
+      "specialRule": "每回合可免費切換 1 名生存者的重力方向。",
+      "flavorObjective": "維持失重狀態 5 回合，或使 2 名生存者在摔落檢定中出局。"
     },
     "survivorGuide": {
       "roleTitle": "抓緊扶手穩健派",
       "story": "頭暈目眩！快點去把地下室那顆發瘋的陀螺儀壓回基座！",
-      "objective": "完成 2 次速度檢定（目標 5+）躲避掉落物，並完成 1 次知識檢定（目標 5+）重置重力。",
-      "specialRule": "移動經過有柱子或桌子的房間時，自動免除摔落傷害。"
+      "objective": "【系統追蹤勝利條件】生存者陣營在「秘密手冊」點擊「推進解除（速度）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！（亦可配合 NPC 血量歸零作劇情演出）",
+      "specialRule": "移動經過有柱子或桌子的房間時，自動免除摔落傷害。",
+      "flavorObjective": "完成 2 次速度檢定（目標 5+）躲避掉落物，並完成 1 次知識檢定（目標 5+）重置重力。"
+    },
+    "coop": false,
+    "objectiveConfig": {
+      "coop": false,
+      "survivorStat": "speed",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "推進解除（速度）",
+      "traitorStat": "might",
+      "traitorRollTarget": 4,
+      "traitorGoal": 3,
+      "traitorActionLabel": "推進作祟（力量）",
+      "roundLimit": null
     }
   },
   {
@@ -1031,14 +1538,29 @@ module.exports = [
     "traitorGuide": {
       "roleTitle": "偷改考題的助教",
       "story": "你偷偷把最冷門的規則變體塞進考卷，等著看大家集體崩潰。",
-      "objective": "阻止生存者及格，直到 2 名生存者因「當掉重修」而理智歸零。",
-      "specialRule": "每當有生存者檢定失敗，你可以立即將該房間上鎖 1 回合。"
+      "objective": "【系統追蹤勝利條件】叛徒在「秘密手冊」點擊「推進作祟（理智）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！",
+      "specialRule": "每當有生存者檢定失敗，你可以立即將該房間上鎖 1 回合。",
+      "flavorObjective": "阻止生存者及格，直到 2 名生存者因「當掉重修」而理智歸零。"
     },
     "survivorGuide": {
       "roleTitle": "臨時抱佛腳讀書會",
       "story": "誰來幫我查一下 FAQ！這題肯定連原作者都忘了！",
-      "objective": "全隊累計完成 3 次知識檢定（目標 5+）通過測驗並撕毀考卷。",
-      "specialRule": "與其他玩家交流筆記時，下次知識檢定可獲得 +1 加成。"
+      "objective": "【系統追蹤勝利條件】生存者陣營在「秘密手冊」點擊「推進解除（理智）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！（亦可配合 NPC 血量歸零作劇情演出）",
+      "specialRule": "與其他玩家交流筆記時，下次知識檢定可獲得 +1 加成。",
+      "flavorObjective": "全隊累計完成 3 次知識檢定（目標 5+）通過測驗並撕毀考卷。"
+    },
+    "coop": false,
+    "objectiveConfig": {
+      "coop": false,
+      "survivorStat": "sanity",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "推進解除（理智）",
+      "traitorStat": "sanity",
+      "traitorRollTarget": 4,
+      "traitorGoal": 3,
+      "traitorActionLabel": "推進作祟（理智）",
+      "roundLimit": null
     }
   },
   {
@@ -1063,14 +1585,29 @@ module.exports = [
     "traitorGuide": {
       "roleTitle": "三倍濃縮咖啡狂",
       "story": "睡覺是浪費時間！全店一起熬夜打完整套戰棋才是真理！",
-      "objective": "逼迫生存者保持亢奮直到 2 名生存者因過勞（體力歸零）倒下。",
-      "specialRule": "你每回合可強制執行 1 次額外移動，不消耗行動點。"
+      "objective": "【系統追蹤勝利條件】叛徒在「秘密手冊」點擊「推進作祟（速度）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！",
+      "specialRule": "你每回合可強制執行 1 次額外移動，不消耗行動點。",
+      "flavorObjective": "逼迫生存者保持亢奮直到 2 名生存者因過勞（體力歸零）倒下。"
     },
     "survivorGuide": {
       "roleTitle": "無咖啡因拯救團",
       "story": "手抖到連骰子都握不住了，快去關掉那台發狂的蒸氣咖啡機！",
-      "objective": "取得低脂牛奶並完成 2 次力量或速度檢定（目標 5+）拔掉咖啡機閥門。",
-      "specialRule": "喝下牛奶的玩家可恢復 1 點理智並免疫本回合亢奮懲罰。"
+      "objective": "【系統追蹤勝利條件】生存者陣營在「秘密手冊」點擊「推進解除（速度）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！（亦可配合 NPC 血量歸零作劇情演出）",
+      "specialRule": "喝下牛奶的玩家可恢復 1 點理智並免疫本回合亢奮懲罰。",
+      "flavorObjective": "取得低脂牛奶並完成 2 次力量或速度檢定（目標 5+）拔掉咖啡機閥門。"
+    },
+    "coop": false,
+    "objectiveConfig": {
+      "coop": false,
+      "survivorStat": "speed",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "推進解除（速度）",
+      "traitorStat": "speed",
+      "traitorRollTarget": 4,
+      "traitorGoal": 3,
+      "traitorActionLabel": "推進作祟（速度）",
+      "roundLimit": null
     }
   },
   {
@@ -1095,14 +1632,29 @@ module.exports = [
     "traitorGuide": {
       "roleTitle": "卡套收藏狂魔",
       "story": "誰叫你們不套雙層卡套，現在卡牌自己出來報仇了！",
-      "objective": "操縱卡牌風暴擊倒 2 名生存者，完成「完美洗牌」儀式。",
-      "specialRule": "風暴所在房間內的生存者每回合必須承受 1 次速度檢定（目標 4+）。"
+      "objective": "【系統追蹤勝利條件】叛徒在「秘密手冊」點擊「推進作祟（速度）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！",
+      "specialRule": "風暴所在房間內的生存者每回合必須承受 1 次速度檢定（目標 4+）。",
+      "flavorObjective": "操縱卡牌風暴擊倒 2 名生存者，完成「完美洗牌」儀式。"
     },
     "survivorGuide": {
       "roleTitle": "卡盒裝填特勤組",
       "story": "快保護好臉！用空鐵盒把它們一副一副收回去！",
-      "objective": "收集 2 個卡牌收納盒並在樓上完成 2 次速度檢定（目標 5+）平息風暴。",
-      "specialRule": "待在桌子底下或角落房間時，閃避卡牌傷害獲得 +1 加成。"
+      "objective": "【系統追蹤勝利條件】生存者陣營在「秘密手冊」點擊「推進解除（速度）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！（亦可配合 NPC 血量歸零作劇情演出）",
+      "specialRule": "待在桌子底下或角落房間時，閃避卡牌傷害獲得 +1 加成。",
+      "flavorObjective": "收集 2 個卡牌收納盒並在樓上完成 2 次速度檢定（目標 5+）平息風暴。"
+    },
+    "coop": false,
+    "objectiveConfig": {
+      "coop": false,
+      "survivorStat": "speed",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "推進解除（速度）",
+      "traitorStat": "speed",
+      "traitorRollTarget": 4,
+      "traitorGoal": 3,
+      "traitorActionLabel": "推進作祟（速度）",
+      "roundLimit": null
     }
   },
   {
@@ -1121,14 +1673,29 @@ module.exports = [
     "traitorGuide": {
       "roleTitle": "保底機制操盤手",
       "story": "只要大家都把零錢投進去抽到銘謝惠顧，你就能壟斷隱藏版大獎。",
-      "objective": "誘導生存者抽蛋或直接擊倒 2 名生存者奪取硬幣。",
-      "specialRule": "每當生存者靠近扭蛋機，你可免費進行 1 次理智干擾（目標 4+）。"
+      "objective": "【系統追蹤勝利條件】叛徒在「秘密手冊」點擊「推進作祟（理智）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！",
+      "specialRule": "每當生存者靠近扭蛋機，你可免費進行 1 次理智干擾（目標 4+）。",
+      "flavorObjective": "誘導生存者抽蛋或直接擊倒 2 名生存者奪取硬幣。"
     },
     "survivorGuide": {
       "roleTitle": "理性消費反詐騙隊",
       "story": "住手！那根本是坑人的黑心機率，快把整台機器搬倒！",
-      "objective": "完成 2 次力量檢定（目標 5+）推倒扭蛋機並破壞黑膠囊。",
-      "specialRule": "成功抵抗理智干擾的生存者，下次攻擊獲得 +1 加成。"
+      "objective": "【系統追蹤勝利條件】生存者陣營在「秘密手冊」點擊「推進解除（力量）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！（亦可配合 NPC 血量歸零作劇情演出）",
+      "specialRule": "成功抵抗理智干擾的生存者，下次攻擊獲得 +1 加成。",
+      "flavorObjective": "完成 2 次力量檢定（目標 5+）推倒扭蛋機並破壞黑膠囊。"
+    },
+    "coop": false,
+    "objectiveConfig": {
+      "coop": false,
+      "survivorStat": "might",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "推進解除（力量）",
+      "traitorStat": "sanity",
+      "traitorRollTarget": 4,
+      "traitorGoal": 3,
+      "traitorActionLabel": "推進作祟（理智）",
+      "roundLimit": null
     }
   },
   {
@@ -1153,14 +1720,29 @@ module.exports = [
     "traitorGuide": {
       "roleTitle": "暗渠飼養員",
       "story": "牠其實只是想找人陪牠玩《咬咬鱷魚》，誰輸了誰就負責餵牠。",
-      "objective": "保護鱷魚不被趕走，並協助牠咬傷擊倒 2 名生存者。",
-      "specialRule": "你在地下室移動時，可與鱷魚共享視野並多走 1 格。"
+      "objective": "【系統追蹤勝利條件】叛徒在「秘密手冊」點擊「推進作祟（知識）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！",
+      "specialRule": "你在地下室移動時，可與鱷魚共享視野並多走 1 格。",
+      "flavorObjective": "保護鱷魚不被趕走，並協助牠咬傷擊倒 2 名生存者。"
     },
     "survivorGuide": {
       "roleTitle": "排水蓋封閉工兵",
       "story": "牠啃咬玩具的速度太快了，快把牠引回地下水道鎖上鐵蓋！",
-      "objective": "用零食引導鱷魚回到地下室，並完成 2 次力量檢定（目標 5+）封上排水蓋。",
-      "specialRule": "使用零食誘導時，鱷魚會朝該玩家移動 2 格且本回合不攻擊。"
+      "objective": "【系統追蹤勝利條件】生存者陣營在「秘密手冊」點擊「推進解除（力量）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！（亦可配合 NPC 血量歸零作劇情演出）",
+      "specialRule": "使用零食誘導時，鱷魚會朝該玩家移動 2 格且本回合不攻擊。",
+      "flavorObjective": "用零食引導鱷魚回到地下室，並完成 2 次力量檢定（目標 5+）封上排水蓋。"
+    },
+    "coop": false,
+    "objectiveConfig": {
+      "coop": false,
+      "survivorStat": "might",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "推進解除（力量）",
+      "traitorStat": "knowledge",
+      "traitorRollTarget": 4,
+      "traitorGoal": 3,
+      "traitorActionLabel": "推進作祟（知識）",
+      "roundLimit": null
     }
   },
   {
@@ -1185,14 +1767,29 @@ module.exports = [
     "traitorGuide": {
       "roleTitle": "暗影機率偷竊者",
       "story": "吸光全店的運氣後，連閉著眼睛都能擲出滿點！",
-      "objective": "在影子被燈光照散前，讓生存者檢定失敗 5 次或擊倒 2 人。",
-      "specialRule": "你每次進行任意檢定時，都能額外重骰 1 顆最差的骰子。"
+      "objective": "【系統追蹤勝利條件】叛徒在「秘密手冊」點擊「推進作祟（速度）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！",
+      "specialRule": "你每次進行任意檢定時，都能額外重骰 1 顆最差的骰子。",
+      "flavorObjective": "在影子被燈光照散前，讓生存者檢定失敗 5 次或擊倒 2 人。"
     },
     "survivorGuide": {
       "roleTitle": "蒸氣探照燈先鋒",
       "story": "影子最怕強光了，快把店裡所有老式煤油燈同時打開！",
-      "objective": "在樓上與一樓點亮 2 盞探照燈（知識或速度檢定目標 4+）驅散影子。",
-      "specialRule": "站在有燈光的房間內時，免疫影子帶來的負面檢定修正。"
+      "objective": "【系統追蹤勝利條件】生存者陣營在「秘密手冊」點擊「推進解除（速度）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！（亦可配合 NPC 血量歸零作劇情演出）",
+      "specialRule": "站在有燈光的房間內時，免疫影子帶來的負面檢定修正。",
+      "flavorObjective": "在樓上與一樓點亮 2 盞探照燈（知識或速度檢定目標 4+）驅散影子。"
+    },
+    "coop": false,
+    "objectiveConfig": {
+      "coop": false,
+      "survivorStat": "speed",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "推進解除（速度）",
+      "traitorStat": "speed",
+      "traitorRollTarget": 4,
+      "traitorGoal": 3,
+      "traitorActionLabel": "推進作祟（速度）",
+      "roundLimit": null
     }
   },
   {
@@ -1215,16 +1812,31 @@ module.exports = [
       }
     ],
     "traitorGuide": {
-      "roleTitle": "無叛徒｜全店危機",
+      "roleTitle": "協力隊員（本劇本無叛徒）",
       "story": "本局沒有叛徒！歷年滾進沙發縫的小米寶集體回家抗議了。",
-      "objective": "若 5 回合內沒完成歸位分類，整間店將被米寶徹底淹沒。",
-      "specialRule": "每回合米寶堆高度上升 1 格，該樓層移動速度承受 -1。"
+      "objective": "【無叛徒合作危機】本劇本沒有叛徒！請與所有玩家合作，在 6 輪內累計完成 3 次「協力速度檢定」（擲出 ≥ 4 點）。",
+      "specialRule": "每回合米寶堆高度上升 1 格，該樓層移動速度承受 -1。",
+      "flavorObjective": "若 5 回合內沒完成歸位分類，整間店將被米寶徹底淹沒。"
     },
     "survivorGuide": {
       "roleTitle": "強迫症分類義工隊",
       "story": "紅的放左邊、藍的放右邊，少一顆都不算收拾完畢！",
-      "objective": "全隊合作在 3 個不同樓層各完成 1 次知識或速度檢定（目標 5+）完成分類。",
-      "specialRule": "2 名玩家同房整理時，檢定額外獲得 +2 加成。"
+      "objective": "【系統追蹤勝利條件】全隊協力（無叛徒），在 6 輪內於「秘密手冊」點擊「協力速度檢定」，累計成功 3 次（擲出 ≥ 4 點）即可全員獲勝！超時未完成則全員落敗。",
+      "specialRule": "2 名玩家同房整理時，檢定額外獲得 +2 加成。",
+      "flavorObjective": "全隊合作在 3 個不同樓層各完成 1 次知識或速度檢定（目標 5+）完成分類。"
+    },
+    "coop": true,
+    "objectiveConfig": {
+      "coop": true,
+      "survivorStat": "speed",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "協力速度檢定",
+      "traitorStat": null,
+      "traitorRollTarget": 4,
+      "traitorGoal": 0,
+      "traitorActionLabel": null,
+      "roundLimit": 6
     }
   },
   {
@@ -1243,14 +1855,29 @@ module.exports = [
     "traitorGuide": {
       "roleTitle": "黃銅昆蟲學家",
       "story": "這些精緻的機械甲蟲是你的傑作，只是齒輪好像卡進太多灰塵。",
-      "objective": "引導甲蟲群咬斷 3 條電線並讓所有生存者失去反抗能力。",
-      "specialRule": "你可以消耗 1 次行動指派甲蟲飛往任意房間進行干擾。"
+      "objective": "【系統追蹤勝利條件】叛徒在「秘密手冊」點擊「推進作祟（速度）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！",
+      "specialRule": "你可以消耗 1 次行動指派甲蟲飛往任意房間進行干擾。",
+      "flavorObjective": "引導甲蟲群咬斷 3 條電線並讓所有生存者失去反抗能力。"
     },
     "survivorGuide": {
       "roleTitle": "發條上弦反制隊",
       "story": "只要找到主發條鑰匙把它們全部轉到過緊，就會自己彈停！",
-      "objective": "取得黃銅鑰匙並完成 2 次速度檢定（目標 5+）停下甲蟲母機。",
-      "specialRule": "待在無電線的老舊木屋房時，不受甲蟲攻擊加成影響。"
+      "objective": "【系統追蹤勝利條件】生存者陣營在「秘密手冊」點擊「推進解除（速度）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！（亦可配合 NPC 血量歸零作劇情演出）",
+      "specialRule": "待在無電線的老舊木屋房時，不受甲蟲攻擊加成影響。",
+      "flavorObjective": "取得黃銅鑰匙並完成 2 次速度檢定（目標 5+）停下甲蟲母機。"
+    },
+    "coop": false,
+    "objectiveConfig": {
+      "coop": false,
+      "survivorStat": "speed",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "推進解除（速度）",
+      "traitorStat": "speed",
+      "traitorRollTarget": 4,
+      "traitorGoal": 3,
+      "traitorActionLabel": "推進作祟（速度）",
+      "roundLimit": null
     }
   },
   {
@@ -1275,14 +1902,29 @@ module.exports = [
     "traitorGuide": {
       "roleTitle": "黑心副店長",
       "story": "老闆發飆越兇，你的加班獎金就領得越穩，快幫忙遞喇叭！",
-      "objective": "維持老闆暴怒狀態，直到所有生存者被趕出或理智歸零。",
-      "specialRule": "每當老闆切換為暴怒模式，所有同樓層生存者需承受 1 點理智傷害。"
+      "objective": "【系統追蹤勝利條件】叛徒在「秘密手冊」點擊「推進作祟（理智）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！",
+      "specialRule": "每當老闆切換為暴怒模式，所有同樓層生存者需承受 1 點理智傷害。",
+      "flavorObjective": "維持老闆暴怒狀態，直到所有生存者被趕出或理智歸零。"
     },
     "survivorGuide": {
       "roleTitle": "舒壓按摩安撫小組",
       "story": "趁他變回溫柔人格時趕緊奉上熱毛巾，再找機會溜出大門！",
-      "objective": "完成 2 次理智檢定（目標 5+）安撫老闆情緒並偷回大門鑰匙。",
-      "specialRule": "當老闆處於溫柔狀態時，所有玩家檢定目標暫時降低 1 點。"
+      "objective": "【系統追蹤勝利條件】生存者陣營在「秘密手冊」點擊「推進解除（理智）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！（亦可配合 NPC 血量歸零作劇情演出）",
+      "specialRule": "當老闆處於溫柔狀態時，所有玩家檢定目標暫時降低 1 點。",
+      "flavorObjective": "完成 2 次理智檢定（目標 5+）安撫老闆情緒並偷回大門鑰匙。"
+    },
+    "coop": false,
+    "objectiveConfig": {
+      "coop": false,
+      "survivorStat": "sanity",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "推進解除（理智）",
+      "traitorStat": "sanity",
+      "traitorRollTarget": 4,
+      "traitorGoal": 3,
+      "traitorActionLabel": "推進作祟（理智）",
+      "roundLimit": null
     }
   },
   {
@@ -1307,14 +1949,29 @@ module.exports = [
     "traitorGuide": {
       "roleTitle": "牆壁破洞嚮導",
       "story": "那裡才是真正絕版遊戲的隱藏密室，你打算把大家鎖在外面。",
-      "objective": "獨自完成 3 次知識檢定（目標 5+）打開牆中密門並擊倒阻攔者。",
-      "specialRule": "靠近夾層牆壁時，你能穿透 1 面牆移動至相鄰房間。"
+      "objective": "【系統追蹤勝利條件】叛徒在「秘密手冊」點擊「推進作祟（力量）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！",
+      "specialRule": "靠近夾層牆壁時，你能穿透 1 面牆移動至相鄰房間。",
+      "flavorObjective": "獨自完成 3 次知識檢定（目標 5+）打開牆中密門並擊倒阻攔者。"
     },
     "survivorGuide": {
       "roleTitle": "聽診器防滲透組",
       "story": "千萬別讓牆裡的怪東西跑出來，把他們當成隔間鄰居就好！",
-      "objective": "完成 2 次力量檢定（目標 5+）封死裂縫，阻止牆內異界入侵。",
-      "specialRule": "在牆邊傾聽可放棄移動，換取預測下回合叛徒位置的機會。"
+      "objective": "【系統追蹤勝利條件】生存者陣營在「秘密手冊」點擊「推進解除（力量）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！（亦可配合 NPC 血量歸零作劇情演出）",
+      "specialRule": "在牆邊傾聽可放棄移動，換取預測下回合叛徒位置的機會。",
+      "flavorObjective": "完成 2 次力量檢定（目標 5+）封死裂縫，阻止牆內異界入侵。"
+    },
+    "coop": false,
+    "objectiveConfig": {
+      "coop": false,
+      "survivorStat": "might",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "推進解除（力量）",
+      "traitorStat": "might",
+      "traitorRollTarget": 4,
+      "traitorGoal": 3,
+      "traitorActionLabel": "推進作祟（力量）",
+      "roundLimit": null
     }
   },
   {
@@ -1333,14 +1990,29 @@ module.exports = [
     "traitorGuide": {
       "roleTitle": "藏起拼圖的惡作劇者",
       "story": "最後一片就在你口袋裡，想拿的話就先從拼圖裡爬出來吧。",
-      "objective": "阻止生存者取得最後一片，直到 2 名生存者被吸入畫中。",
-      "specialRule": "你可消耗 1 次行動強化拼圖吸力，使目標做力量檢定（目標 4+）。"
+      "objective": "【系統追蹤勝利條件】叛徒在「秘密手冊」點擊「推進作祟（力量）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！",
+      "specialRule": "你可消耗 1 次行動強化拼圖吸力，使目標做力量檢定（目標 4+）。",
+      "flavorObjective": "阻止生存者取得最後一片，直到 2 名生存者被吸入畫中。"
     },
     "survivorGuide": {
       "roleTitle": "邊角拼圖搜索隊",
       "story": "那塊形狀超怪的拼圖肯定藏在樓上，絕不當紙片人！",
-      "objective": "奪回或找到最後一片拼圖，並在長桌完成知識檢定（目標 5+）破解封印。",
-      "specialRule": "攜帶拼圖碎片時，受到的吸力檢定獲得 +2 加成。"
+      "objective": "【系統追蹤勝利條件】生存者陣營在「秘密手冊」點擊「推進解除（力量）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！（亦可配合 NPC 血量歸零作劇情演出）",
+      "specialRule": "攜帶拼圖碎片時，受到的吸力檢定獲得 +2 加成。",
+      "flavorObjective": "奪回或找到最後一片拼圖，並在長桌完成知識檢定（目標 5+）破解封印。"
+    },
+    "coop": false,
+    "objectiveConfig": {
+      "coop": false,
+      "survivorStat": "might",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "推進解除（力量）",
+      "traitorStat": "might",
+      "traitorRollTarget": 4,
+      "traitorGoal": 3,
+      "traitorActionLabel": "推進作祟（力量）",
+      "roundLimit": null
     }
   },
   {
@@ -1365,14 +2037,29 @@ module.exports = [
     "traitorGuide": {
       "roleTitle": "霓虹蘑菇廚師長",
       "story": "這批限定食材超級鮮美，你決定強制讓全員品嚐主廚特餐。",
-      "objective": "誘導生存者吸入孢子，直到 2 名生存者理智歸零昏睡。",
-      "specialRule": "每回合開始時，蘑菇所在樓層的所有非叛徒需做理智檢定（目標 3+）。"
+      "objective": "【系統追蹤勝利條件】叛徒在「秘密手冊」點擊「推進作祟（理智）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！",
+      "specialRule": "每回合開始時，蘑菇所在樓層的所有非叛徒需做理智檢定（目標 3+）。",
+      "flavorObjective": "誘導生存者吸入孢子，直到 2 名生存者理智歸零昏睡。"
     },
     "survivorGuide": {
       "roleTitle": "除濕機防黴先鋒",
       "story": "這絕對不是可以吃的東西！快拿蘇打水噴灑並啟動除濕機！",
-      "objective": "完成 2 次知識檢定（目標 5+）啟動除濕機，清除全店發光蘑菇。",
-      "specialRule": "靠近年糕時，牠會幫忙嗅出並避開有毒蘑菇（理智檢定 +1）。"
+      "objective": "【系統追蹤勝利條件】生存者陣營在「秘密手冊」點擊「推進解除（知識）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！（亦可配合 NPC 血量歸零作劇情演出）",
+      "specialRule": "靠近年糕時，牠會幫忙嗅出並避開有毒蘑菇（理智檢定 +1）。",
+      "flavorObjective": "完成 2 次知識檢定（目標 5+）啟動除濕機，清除全店發光蘑菇。"
+    },
+    "coop": false,
+    "objectiveConfig": {
+      "coop": false,
+      "survivorStat": "knowledge",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "推進解除（知識）",
+      "traitorStat": "sanity",
+      "traitorRollTarget": 4,
+      "traitorGoal": 3,
+      "traitorActionLabel": "推進作祟（理智）",
+      "roundLimit": null
     }
   },
   {
@@ -1397,14 +2084,29 @@ module.exports = [
     "traitorGuide": {
       "roleTitle": "AI首席測試員",
       "story": "客服說只要你幫牠鎖門，就免除你未來十年的遲到罰金。",
-      "objective": "協助系統關閉 3 道安全門，使所有生存者無法逃脫並敗退。",
-      "specialRule": "你可遠端操作任一房間的喇叭，迫使該房玩家做理智檢定（目標 4+）。"
+      "objective": "【系統追蹤勝利條件】叛徒在「秘密手冊」點擊「推進作祟（速度）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！",
+      "specialRule": "你可遠端操作任一房間的喇叭，迫使該房玩家做理智檢定（目標 4+）。",
+      "flavorObjective": "協助系統關閉 3 道安全門，使所有生存者無法逃脫並敗退。"
     },
     "survivorGuide": {
       "roleTitle": "轉接人工客服隊",
       "story": "「請按 9 轉接專人」根本沒用！快去樓上剪斷擴音機總線！",
-      "objective": "完成 2 次知識或速度檢定（目標 5+）駭入主機，重新啟動手動門鎖。",
-      "specialRule": "在同一房間內多人輪流操作主機時，檢定累積 +1 進度加成。"
+      "objective": "【系統追蹤勝利條件】生存者陣營在「秘密手冊」點擊「推進解除（速度）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！（亦可配合 NPC 血量歸零作劇情演出）",
+      "specialRule": "在同一房間內多人輪流操作主機時，檢定累積 +1 進度加成。",
+      "flavorObjective": "完成 2 次知識或速度檢定（目標 5+）駭入主機，重新啟動手動門鎖。"
+    },
+    "coop": false,
+    "objectiveConfig": {
+      "coop": false,
+      "survivorStat": "speed",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "推進解除（速度）",
+      "traitorStat": "speed",
+      "traitorRollTarget": 4,
+      "traitorGoal": 3,
+      "traitorActionLabel": "推進作祟（速度）",
+      "roundLimit": null
     }
   },
   {
@@ -1423,14 +2125,29 @@ module.exports = [
     "traitorGuide": {
       "roleTitle": "書櫃巡邏長官",
       "story": "誰借書超過三天沒還，就準備被會跑的書櫃追到天涯海角！",
-      "objective": "指揮巨型書櫃追上並夾扁 2 名生存者，完成圖書回收。",
-      "specialRule": "書櫃移動後會封閉原房間的其中一個出入口 1 回合。"
+      "objective": "【系統追蹤勝利條件】叛徒在「秘密手冊」點擊「推進作祟（速度）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！",
+      "specialRule": "書櫃移動後會封閉原房間的其中一個出入口 1 回合。",
+      "flavorObjective": "指揮巨型書櫃追上並夾扁 2 名生存者，完成圖書回收。"
     },
     "survivorGuide": {
       "roleTitle": "還書免死跑酷團",
       "story": "別跑了，快趁隙把發條腿底下的木楔子踢掉讓牠坐下！",
-      "objective": "完成 2 次速度檢定（目標 5+）避開夾擊，並完成 1 次力量檢定（目標 5+）煞停書櫃。",
-      "specialRule": "交出 1 張規則書道具時，本回合可安全閃過書櫃衝撞。"
+      "objective": "【系統追蹤勝利條件】生存者陣營在「秘密手冊」點擊「推進解除（速度）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！（亦可配合 NPC 血量歸零作劇情演出）",
+      "specialRule": "交出 1 張規則書道具時，本回合可安全閃過書櫃衝撞。",
+      "flavorObjective": "完成 2 次速度檢定（目標 5+）避開夾擊，並完成 1 次力量檢定（目標 5+）煞停書櫃。"
+    },
+    "coop": false,
+    "objectiveConfig": {
+      "coop": false,
+      "survivorStat": "speed",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "推進解除（速度）",
+      "traitorStat": "speed",
+      "traitorRollTarget": 4,
+      "traitorGoal": 3,
+      "traitorActionLabel": "推進作祟（速度）",
+      "roundLimit": null
     }
   },
   {
@@ -1453,16 +2170,31 @@ module.exports = [
       }
     ],
     "traitorGuide": {
-      "roleTitle": "無叛徒｜全店危機",
+      "roleTitle": "協力隊員（本劇本無叛徒）",
       "story": "本局沒有叛徒！火爐即將爆沸，大家必須聯手撲滅火源並搶救年糕。",
-      "objective": "若 5 回合內未滅火或全員體力歸零，全店將陷入蒸氣煙霧之中。",
-      "specialRule": "每回合火勢向相鄰 1 房蔓延，進入火場需做速度檢定（目標 4+）。"
+      "objective": "【無叛徒合作危機】本劇本沒有叛徒！請與所有玩家合作，在 6 輪內累計完成 3 次「協力速度檢定」（擲出 ≥ 4 點）。",
+      "specialRule": "每回合火勢向相鄰 1 房蔓延，進入火場需做速度檢定（目標 4+）。",
+      "flavorObjective": "若 5 回合內未滅火或全員體力歸零，全店將陷入蒸氣煙霧之中。"
     },
     "survivorGuide": {
       "roleTitle": "滅火器搶險先鋒隊",
       "story": "快帶年糕往一樓安全門移動，同時把泡棉滅火器對準主爐！",
-      "objective": "全隊合作完成 3 次力量或速度檢定（目標 5+）關閉火爐並全數撤離。",
-      "specialRule": "抱著年糕一起跑的玩家，所有隊友的士氣檢定獲得 +1 加成。"
+      "objective": "【系統追蹤勝利條件】全隊協力（無叛徒），在 6 輪內於「秘密手冊」點擊「協力速度檢定」，累計成功 3 次（擲出 ≥ 4 點）即可全員獲勝！超時未完成則全員落敗。",
+      "specialRule": "抱著年糕一起跑的玩家，所有隊友的士氣檢定獲得 +1 加成。",
+      "flavorObjective": "全隊合作完成 3 次力量或速度檢定（目標 5+）關閉火爐並全數撤離。"
+    },
+    "coop": true,
+    "objectiveConfig": {
+      "coop": true,
+      "survivorStat": "speed",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "協力速度檢定",
+      "traitorStat": null,
+      "traitorRollTarget": 4,
+      "traitorGoal": 0,
+      "traitorActionLabel": null,
+      "roundLimit": 6
     }
   },
   {
@@ -1487,14 +2219,29 @@ module.exports = [
     "traitorGuide": {
       "roleTitle": "終極幕後店長代理人",
       "story": "你集齊了整間店的蒸汽契約書，準備宣告所有玩家永遠留店加班。",
-      "objective": "啟動終極契約並讓所有生存者敗退或失去逃生資格。",
-      "specialRule": "每回合你可號令全場任 1 名 NPC 免費執行 1 次額外移動或干擾。"
+      "objective": "【系統追蹤勝利條件】叛徒在「秘密手冊」點擊「推進作祟（速度）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！",
+      "specialRule": "每回合你可號令全場任 1 名 NPC 免費執行 1 次額外移動或干擾。",
+      "flavorObjective": "啟動終極契約並讓所有生存者敗退或失去逃生資格。"
     },
     "survivorGuide": {
       "roleTitle": "傳說中的破關勇者",
       "story": "只要打完這最後一回合，大門的蒸氣鎖就會彈開，迎來嶄新黎明！",
-      "objective": "收集最後印章，完成 3 次不同屬性的檢定（目標 5+）解除總契約並逃出大門。",
-      "specialRule": "所有生存者同在任意樓層最後決戰時，彼此檢定皆獲得 +1 終局加成。"
+      "objective": "【系統追蹤勝利條件】生存者陣營在「秘密手冊」點擊「推進解除（速度）」，累計成功 3 次（擲出 ≥ 4 點）即自動獲勝！（亦可配合 NPC 血量歸零作劇情演出）",
+      "specialRule": "所有生存者同在任意樓層最後決戰時，彼此檢定皆獲得 +1 終局加成。",
+      "flavorObjective": "收集最後印章，完成 3 次不同屬性的檢定（目標 5+）解除總契約並逃出大門。"
+    },
+    "coop": false,
+    "objectiveConfig": {
+      "coop": false,
+      "survivorStat": "speed",
+      "survivorRollTarget": 4,
+      "survivorGoal": 3,
+      "survivorActionLabel": "推進解除（速度）",
+      "traitorStat": "speed",
+      "traitorRollTarget": 4,
+      "traitorGoal": 3,
+      "traitorActionLabel": "推進作祟（速度）",
+      "roundLimit": null
     }
   }
 ];
