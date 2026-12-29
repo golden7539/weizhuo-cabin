@@ -11,6 +11,10 @@ let state = null;
 let viewingFloor = 'ground';
 let lastShownCardUid = null;
 let initializedCardUid = false;
+let mapPanX = 0;
+let mapPanY = 0;
+let mapZoom = 1;
+let mapInitializedCenter = false;
 
 const $ = (id) => document.getElementById(id);
 
@@ -168,6 +172,91 @@ function renderFloorTabs() {
   });
 }
 
+function applyMapTransform() {
+  const canvas = $('map-canvas');
+  if (canvas) {
+    canvas.style.transform = `translate(${mapPanX}px, ${mapPanY}px) scale(${mapZoom})`;
+  }
+  const zl = $('map-zoom-label');
+  if (zl) zl.textContent = `${Math.round(mapZoom * 100)}%`;
+}
+
+function centerMapOnCoord(x, y) {
+  const vp = $('map-viewport');
+  const grid = $('map-grid');
+  if (!vp || !grid) return;
+  const col = x + 3; // 0..6
+  const row = y + 3; // 0..6
+  const cellW = 148 + 8;
+  const cellH = 136 + 8;
+  const targetX = col * cellW + cellW / 2;
+  const targetY = row * cellH + cellH / 2;
+  mapPanX = Math.round(vp.clientWidth / 2 - targetX * mapZoom);
+  mapPanY = Math.round(vp.clientHeight / 2 - targetY * mapZoom);
+  applyMapTransform();
+}
+
+function centerMapOnMe() {
+  const me = getMe();
+  if (!me) return;
+  if (viewingFloor !== me.floor) {
+    viewingFloor = me.floor;
+    renderFloorTabs();
+    renderMap();
+  }
+  centerMapOnCoord(me.x, me.y);
+}
+
+// 拖拉與按鈕平移/縮放地圖
+(function initMapControls() {
+  const vp = $('map-viewport');
+  if (!vp) return;
+  let dragging = false;
+  let startX = 0;
+  let startY = 0;
+  let origPanX = 0;
+  let origPanY = 0;
+
+  vp.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('button')) return;
+    dragging = true;
+    startX = e.clientX;
+    startY = e.clientY;
+    origPanX = mapPanX;
+    origPanY = mapPanY;
+    vp.classList.add('dragging');
+    vp.setPointerCapture(e.pointerId);
+  });
+  vp.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    mapPanX = origPanX + (e.clientX - startX);
+    mapPanY = origPanY + (e.clientY - startY);
+    applyMapTransform();
+  });
+  const endDrag = () => {
+    dragging = false;
+    vp.classList.remove('dragging');
+  };
+  vp.addEventListener('pointerup', endDrag);
+  vp.addEventListener('pointercancel', endDrag);
+
+  vp.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const delta = e.deltaY < 0 ? 0.1 : -0.1;
+    mapZoom = Math.max(0.55, Math.min(1.6, +(mapZoom + delta).toFixed(2)));
+    applyMapTransform();
+  }, { passive: false });
+
+  const step = 160;
+  if ($('btn-pan-left')) $('btn-pan-left').addEventListener('click', () => { mapPanX += step; applyMapTransform(); });
+  if ($('btn-pan-right')) $('btn-pan-right').addEventListener('click', () => { mapPanX -= step; applyMapTransform(); });
+  if ($('btn-pan-up')) $('btn-pan-up').addEventListener('click', () => { mapPanY += step; applyMapTransform(); });
+  if ($('btn-pan-down')) $('btn-pan-down').addEventListener('click', () => { mapPanY -= step; applyMapTransform(); });
+  if ($('btn-center-me')) $('btn-center-me').addEventListener('click', centerMapOnMe);
+  if ($('btn-zoom-in')) $('btn-zoom-in').addEventListener('click', () => { mapZoom = Math.min(1.6, +(mapZoom + 0.15).toFixed(2)); applyMapTransform(); });
+  if ($('btn-zoom-out')) $('btn-zoom-out').addEventListener('click', () => { mapZoom = Math.max(0.55, +(mapZoom - 0.15).toFixed(2)); applyMapTransform(); });
+})();
+
 // 3. 移動與換樓層
 function showMoveMsg(msg) {
   const el = $('move-msg');
@@ -230,6 +319,17 @@ function openCardModal(card, ownerLabel = '') {
   $('cd-owner').textContent = ownerLabel || (card.playerName ? `獲得者：${card.playerName}` : '');
   $('cd-text').textContent = card.text || '';
   $('cd-effect').textContent = card.effect ? `效果：${card.effect}` : '';
+  const rollBox = $('cd-roll');
+  if (rollBox) {
+    if (card.rollResult) {
+      const rr = card.rollResult;
+      rollBox.className = `cd-roll ${rr.passed ? 'pass' : 'fail'}`;
+      rollBox.innerHTML = `🎲 <strong>自動${rr.statLabel}檢定（需 ≥ ${rr.target}）</strong><br/>擲出 ${rr.count} 顆：[${rr.results.join(', ')}] ＝ <strong>${rr.total} 點</strong> → ${rr.passed ? '✅ 成功' : '❌ 失敗'}<br/><span>${rr.message}</span>`;
+      rollBox.classList.remove('hidden');
+    } else {
+      rollBox.classList.add('hidden');
+    }
+  }
   const autoBox = $('cd-auto');
   if (autoBox) {
     if (Array.isArray(card.appliedEffects) && card.appliedEffects.length > 0) {
@@ -380,17 +480,21 @@ function renderMap() {
         playersHere
           .map((p) => {
             const ch = getChar(p.characterId);
-            return ch && ch.image
-              ? `<img class="token-player-img ${p.isTraitor ? 'traitor' : ''}" src="${ch.image}" alt="${p.name}" title="${p.name}${p.isTraitor ? '（叛徒）' : ''}" />`
-              : `<span title="${p.name}${p.isTraitor ? '（叛徒）' : ''}">${ch ? ch.avatar : '🙂'}</span>`;
+            const isMeToken = me && p.playerId === me.playerId;
+            const shortName = p.name.length > 5 ? p.name.slice(0, 5) : p.name;
+            const avatarEl = ch && ch.image
+              ? `<img class="token-player-img ${p.isTraitor ? 'traitor' : ''} ${isMeToken ? 'is-me' : ''}" src="${ch.image}" alt="${p.name}" title="${p.name}${p.isTraitor ? '（叛徒）' : ''}" />`
+              : `<span class="token-emoji">${ch ? ch.avatar : '🙂'}</span>`;
+            return `<div class="token-wrap ${isMeToken ? 'is-me' : ''}" title="${p.name}">${avatarEl}<span class="token-label">${shortName}</span></div>`;
           })
           .join('') +
         npcsHere
-          .map((n) =>
-            n.image
+          .map((n) => {
+            const el = n.image
               ? `<img class="token-npc-img" src="${n.image}" alt="${n.name}" title="NPC：${n.name}" />`
-              : `<span class="token-npc" title="NPC：${n.name}">${n.avatar}</span>`
-          )
+              : `<span class="token-npc" title="NPC：${n.name}">${n.avatar}</span>`;
+            return `<div class="token-wrap npc">${el}<span class="token-label">${n.name}</span></div>`;
+          })
           .join('');
 
       if (tile) {
@@ -505,17 +609,9 @@ function renderMyPanel() {
     const row = document.createElement('div');
     row.className = 'stat-row';
     row.innerHTML = `
-      <span>${statNames[k]} <strong>${val}</strong></span>
-      <span class="stat-btns">
-        <button class="btn btn-xs" data-stat="${k}" data-delta="-1">-</button>
-        <button class="btn btn-xs" data-stat="${k}" data-delta="1">+</button>
-      </span>
+      <span>${statNames[k]}</span>
+      <strong class="stat-val-big">${val}</strong>
     `;
-    row.querySelectorAll('button').forEach((b) => {
-      b.addEventListener('click', () => {
-        socket.emit('game:adjustStat', { stat: b.dataset.stat, delta: Number(b.dataset.delta) });
-      });
-    });
     $('my-stats').appendChild(row);
   });
 
@@ -613,6 +709,25 @@ function renderParty() {
             </div>`
       }
     `;
+    if (p.cards && p.cards.length > 0) {
+      const cardListWrap = document.createElement('div');
+      cardListWrap.className = 'party-cards-wrap';
+      p.cards.forEach((c) => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = `party-card-chip ${c.type || 'item'}`;
+        chip.innerHTML = `<span>${c.icon || '🃏'} ${c.name}</span>`;
+        chip.addEventListener('click', () => openCardModal(c, `持有者：${p.name}`));
+        cardListWrap.appendChild(chip);
+      });
+      card.appendChild(cardListWrap);
+    } else {
+      const emptyEl = document.createElement('div');
+      emptyEl.className = 'tiny muted';
+      emptyEl.style.marginTop = '6px';
+      emptyEl.textContent = '尚未持有任何卡片';
+      card.appendChild(emptyEl);
+    }
     list.appendChild(card);
   });
 }
@@ -838,6 +953,7 @@ socket.on('room:state', (nextState) => {
     if (me) viewingFloor = me.floor;
     lastShownCardUid = null;
     initializedCardUid = true;
+    mapInitializedCenter = false;
   } else if (!initializedCardUid) {
     lastShownCardUid = state.lastCard ? state.lastCard.uid : null;
     initializedCardUid = true;
@@ -854,6 +970,10 @@ socket.on('room:state', (nextState) => {
     renderLobby();
   } else {
     renderGame();
+    if (!mapInitializedCenter) {
+      mapInitializedCenter = true;
+      requestAnimationFrame(() => centerMapOnMe());
+    }
     // 自動彈出剛觸發的新卡片效果
     if (state.lastCard && state.lastCard.uid && state.lastCard.uid !== lastShownCardUid) {
       lastShownCardUid = state.lastCard.uid;

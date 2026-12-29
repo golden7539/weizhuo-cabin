@@ -295,6 +295,52 @@ function performCardDraw(room, player, type) {
     }
   }
 
+  let rollResult = null;
+  if (card.autoRoll && card.autoRoll.stat && ['speed', 'might', 'sanity', 'knowledge'].includes(card.autoRoll.stat)) {
+    const ar = card.autoRoll;
+    const ch = CHARACTERS.find((c) => c.id === player.characterId);
+    const st = getCharStats(ch, player.variant);
+    const dieCount = Math.max(1, Math.min(8, st ? st[ar.stat].track[player.statsIndex[ar.stat] ?? 3] : 3));
+    const target = Number(ar.target) || 3;
+    const roll = rollBetrayalDice(dieCount);
+    const passed = roll.total >= target;
+    const message = passed ? (ar.passText || '檢定通過！') : (ar.failText || '檢定失敗！');
+
+    room.lastDice = {
+      playerName: player.name,
+      reason: `【${card.name}】${statLabels[ar.stat]}檢定（需 ≥ ${target}）`,
+      ...roll,
+      time: Date.now()
+    };
+    addLog(
+      room,
+      `🎲（自動檢定）「${player.name}」進行【${card.name}】${statLabels[ar.stat]}檢定（${dieCount} 顆，需 ≥ ${target}）：[${roll.results.join(', ')}] ＝ ${roll.total} → ${passed ? '成功' : '失敗'}！${message}`,
+      'dice'
+    );
+
+    const outcomeEffects = passed ? ar.onPass : ar.onFail;
+    if (Array.isArray(outcomeEffects)) {
+      for (const eff of outcomeEffects) {
+        if (eff && eff.stat && ['speed', 'might', 'sanity', 'knowledge'].includes(eff.stat) && Number(eff.delta)) {
+          const d = Math.max(-2, Math.min(2, Number(eff.delta)));
+          adjustPlayerStat(room, player, eff.stat, d, `【${card.name}】${passed ? '檢定成功' : '檢定失敗'}`);
+          appliedEffects.push(`${statLabels[eff.stat]} ${d > 0 ? '+' : ''}${d}`);
+        }
+      }
+    }
+
+    rollResult = {
+      stat: ar.stat,
+      statLabel: statLabels[ar.stat],
+      target,
+      count: roll.count,
+      results: roll.results,
+      total: roll.total,
+      passed,
+      message
+    };
+  }
+
   const cardRecord = {
     uid: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     id: card.id,
@@ -305,6 +351,7 @@ function performCardDraw(room, player, type) {
     text: card.text,
     effect: card.effect,
     appliedEffects,
+    rollResult,
     playerName: player.name,
     time: Date.now()
   };
@@ -445,7 +492,7 @@ function buildStateForPlayer(room, playerId) {
         statsHidden,
         isHiddenFromOthers: Boolean(p.hideStats),
         hideStatsLabel: isMe ? (p.hideStatsLabel || '') : '',
-        cards: isMe ? p.cards : p.cards.map((c) => ({ uid: c.uid, type: c.type, name: c.name, icon: c.icon })),
+        cards: p.cards,
         cardCount: p.cards.length,
         movesLeft: p.movesLeft,
         usedSpecials: p.usedSpecials || [],
@@ -527,7 +574,7 @@ function scheduleBotTurn(room) {
       return;
     }
 
-    // 3. 嘗試移動 1 步
+    // 3. 嘗試移動 1 步（智慧 BFS：優先開新房間；樓層抽完或適當時機主動搭樓梯／貨梯／破洞換樓層）
     const cur = findTile(room, p.floor, p.x, p.y);
     if (!cur) {
       p.movesLeft = 0;
@@ -535,39 +582,110 @@ function scheduleBotTurn(room) {
       return;
     }
 
+    const remainingOnFloor = (fl) => room.roomDeck.filter((r) => r.floors.includes(fl)).length;
+    const curFloorRemain = remainingOnFloor(p.floor);
+    const otherFloorsWithRooms = ['upper', 'ground', 'basement'].filter(
+      (fl) => fl !== p.floor && remainingOnFloor(fl) > 0
+    );
+
     const openDirs = Object.keys(DIRS).filter((d) => cur.doors && cur.doors[d]);
-    // 優先探索未開啟房間
-    let chosen = openDirs.find((d) => {
+    const validExistingDirs = openDirs.filter((d) => {
       const nx = p.x + DIRS[d].dx;
       const ny = p.y + DIRS[d].dy;
-      return nx >= -3 && nx <= 3 && ny >= -3 && ny <= 3 && !findTile(room, p.floor, nx, ny);
+      const ex = findTile(room, p.floor, nx, ny);
+      return ex && ex.doors && ex.doors[DIRS[d].opp];
     });
-    if (!chosen) {
-      const validExisting = openDirs.filter((d) => {
-        const nx = p.x + DIRS[d].dx;
-        const ny = p.y + DIRS[d].dy;
-        const ex = findTile(room, p.floor, nx, ny);
-        return ex && ex.doors && ex.doors[DIRS[d].opp];
-      });
-      if (validExisting.length > 0) {
-        chosen = validExisting[Math.floor(Math.random() * validExisting.length)];
+    const unexploredDirs = curFloorRemain > 0
+      ? openDirs.filter((d) => {
+          const nx = p.x + DIRS[d].dx;
+          const ny = p.y + DIRS[d].dy;
+          return nx >= -3 && nx <= 3 && ny >= -3 && ny <= 3 && !findTile(room, p.floor, nx, ny);
+        })
+      : [];
+
+    // BFS：尋找通往指定目標格子的第一步方向
+    function bfsFirstDir(predicate) {
+      const visited = new Set([`${cur.x},${cur.y}`]);
+      const queue = [{ tile: cur, firstDir: null }];
+      while (queue.length > 0) {
+        const { tile, firstDir } = queue.shift();
+        if (firstDir !== null && predicate(tile)) return firstDir;
+        for (const d of Object.keys(DIRS)) {
+          if (!tile.doors || !tile.doors[d]) continue;
+          const nx = tile.x + DIRS[d].dx;
+          const ny = tile.y + DIRS[d].dy;
+          const key = `${nx},${ny}`;
+          if (visited.has(key)) continue;
+          const next = findTile(room, p.floor, nx, ny);
+          if (!next || !next.doors || !next.doors[DIRS[d].opp]) continue;
+          visited.add(key);
+          queue.push({ tile: next, firstDir: firstDir || d });
+        }
+      }
+      return null;
+    }
+
+    const useConnectorNow = () => {
+      const dst = cur.connectsTo;
+      if (!dst) return false;
+      p.floor = dst.floor;
+      p.x = dst.x;
+      p.y = dst.y;
+      p.movesLeft -= 1;
+      const dstTile = findTile(room, dst.floor, dst.x, dst.y);
+      addLog(room, `🤖「${p.name}」透過【${cur.icon} ${cur.name}】前往【${dstTile ? dstTile.icon + ' ' + dstTile.name : dst.floor}】。`, 'move');
+      broadcastRoom(room);
+      scheduleBotTurn(room);
+      return true;
+    };
+
+    // 若站在樓梯／貨梯／破洞，且目前樓層已無未開房間（或有 35% 機率想換樓層探索）
+    if (cur.connectsTo) {
+      const dstRemain = remainingOnFloor(cur.connectsTo.floor);
+      if ((curFloorRemain === 0 && dstRemain > 0) || (dstRemain > 0 && Math.random() < 0.35)) {
+        if (useConnectorNow()) return;
       }
     }
 
+    let chosen = null;
+
+    // (a) 若目前樓層已探索完畢，主動 BFS 走向能通往其他樓層的樓梯／貨梯／破洞
+    if (curFloorRemain === 0 && otherFloorsWithRooms.length > 0) {
+      chosen = bfsFirstDir((t) => Boolean(t.connectsTo && otherFloorsWithRooms.includes(t.connectsTo.floor)));
+      if (!chosen) chosen = bfsFirstDir((t) => Boolean(t.connectsTo));
+    }
+
+    // (b) 否則有 25% 機率主動前往樓層通道分散探索不同樓層
+    if (!chosen && otherFloorsWithRooms.length > 0 && Math.random() < 0.25) {
+      chosen = bfsFirstDir((t) => Boolean(t.connectsTo && otherFloorsWithRooms.includes(t.connectsTo.floor)));
+    }
+
+    // (c) 優先開眼前的未探索門
+    if (!chosen && unexploredDirs.length > 0) {
+      chosen = unexploredDirs[Math.floor(Math.random() * unexploredDirs.length)];
+    }
+
+    // (d) 走到目前樓層最近有未探索門的房間
+    if (!chosen && curFloorRemain > 0) {
+      chosen = bfsFirstDir((t) => {
+        const dirs = Object.keys(DIRS).filter((d) => t.doors && t.doors[d]);
+        return dirs.some((d) => {
+          const nx = t.x + DIRS[d].dx;
+          const ny = t.y + DIRS[d].dy;
+          return nx >= -3 && nx <= 3 && ny >= -3 && ny <= 3 && !findTile(room, p.floor, nx, ny);
+        });
+      });
+    }
+
+    // (e) 如果這層真的沒路了，就往任意其他樓層通道走或直接用當前通道
+    if (!chosen && cur.connectsTo && useConnectorNow()) return;
+    if (!chosen && validExistingDirs.length > 0) {
+      chosen = validExistingDirs[Math.floor(Math.random() * validExistingDirs.length)];
+    }
+
     if (!chosen) {
-      if (cur.connectsTo) {
-        const dst = cur.connectsTo;
-        p.floor = dst.floor;
-        p.x = dst.x;
-        p.y = dst.y;
-        p.movesLeft -= 1;
-        addLog(room, `🤖「${p.name}」透過【${cur.icon} ${cur.name}】前往其他樓層。`, 'move');
-        broadcastRoom(room);
-        scheduleBotTurn(room);
-      } else {
-        p.movesLeft = 0;
-        advanceTurn(room);
-      }
+      p.movesLeft = 0;
+      advanceTurn(room);
       return;
     }
 
@@ -578,9 +696,18 @@ function scheduleBotTurn(room) {
       finalizeEnterTile(room, p, existing, false);
     } else {
       const deckIdx = pickWeightedRoomIndex(room.roomDeck, p.floor);
-      const drawn = deckIdx === -1
-        ? { id: `extra_${p.floor}_${nx}_${ny}`, name: '閒置桌區', icon: '🏚️', doors: { N: true, E: true, S: true, W: true }, cardType: null, description: '積滿灰塵的空房間。', special: null, connectsTo: null }
-        : room.roomDeck.splice(deckIdx, 1)[0];
+      if (deckIdx === -1) {
+        // 本樓層房間已全部抽完，不再生產空白「閒置桌區」
+        addLog(room, `🤖「${p.name}」發現本樓層房間已全部探索完畢，準備改走樓梯／貨梯前往其他樓層。`, 'info');
+        if (cur.connectsTo) {
+          useConnectorNow();
+          return;
+        }
+        p.movesLeft = 0;
+        advanceTurn(room);
+        return;
+      }
+      const drawn = room.roomDeck.splice(deckIdx, 1)[0];
       const baseDoors = drawn.doors ? { ...drawn.doors } : { N: true, E: true, S: true, W: true };
       const req = DIRS[chosen].opp;
       let rot = 0;
@@ -856,23 +983,11 @@ io.on('connection', (socket) => {
 
     // 開啟新房間 → 進入「旋轉對接」狀態，由玩家自行選擇怎麼旋轉！
     const deckIdx = pickWeightedRoomIndex(room.roomDeck, player.floor);
-    let drawn;
     if (deckIdx === -1) {
-      drawn = {
-        id: `extra_${player.floor}_${nx}_${ny}`,
-        image: null,
-        name: player.floor === 'upper' ? '空蕩包廂' : player.floor === 'basement' ? '角落儲藏區' : '閒置桌區',
-        icon: '🏚️',
-        doors: { N: true, E: true, S: true, W: true },
-        cardType: null,
-        description: '積滿灰塵的空房間，可以直接通行。',
-        isStairs: false,
-        special: null,
-        connectsTo: null
-      };
-    } else {
-      drawn = room.roomDeck.splice(deckIdx, 1)[0];
+      if (cb) cb({ ok: false, error: '這層樓的房間已經全部探索完畢！請透過樓梯、貨梯或破洞前往其他樓層。' });
+      return;
     }
+    const drawn = room.roomDeck.splice(deckIdx, 1)[0];
 
     const baseDoors = drawn.doors ? { ...drawn.doors } : { N: true, E: true, S: true, W: true };
     // 自動轉到第一個能對接的合法角度作為預設預覽（玩家仍可自由旋轉到喜歡的角度！）
@@ -994,13 +1109,9 @@ io.on('connection', (socket) => {
     broadcastRoom(room);
   });
 
-  socket.on('game:adjustStat', ({ stat, delta }) => {
-    const ctx = findPlayerContext(socket.id);
-    if (!ctx) return;
-    const { room, player } = ctx;
-    if (!['speed', 'might', 'sanity', 'knowledge'].includes(stat)) return;
-    adjustPlayerStat(room, player, stat, delta > 0 ? 1 : -1, '手動調整');
-    broadcastRoom(room);
+  socket.on('game:adjustStat', (_payload, cb) => {
+    // v1.1：移除手動調整能力值，所有增減皆由卡片與自動檢定套用
+    if (cb) cb({ ok: false, error: '已移除手動調整能力值，所有能力變化皆由卡片與檢定自動套用。' });
   });
 
   socket.on('game:rollDice', ({ count, reason }) => {

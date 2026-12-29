@@ -11,7 +11,7 @@
     <!-- 1. 首頁：建立 / 加入房間 -->
     <section id="view-entry" class="view active">
       <div class="entry-card">
-        <div class="brand-badge">廢棄桌遊店 · 蒸氣龐克連線版 v1.0</div>
+        <div class="brand-badge">廢棄桌遊店 · 蒸氣龐克連線版 v1.1</div>
         <h1>圍桌小屋</h1>
         <p class="subtitle">燈管還在閃、珍奶還沒倒、最後一顆米寶好像正在看你。</p>
 
@@ -100,12 +100,28 @@
             <button class="floor-tab" data-floor="basement">地下室倉儲區</button>
           </div>
 
-          <div class="map-legend tiny muted">
-            <span><i class="legend-door"></i>黃色粗線＝門（可通行）</span>
-            <span><i class="legend-wall"></i>實線框＝牆壁（無法通過）</span>
+          <div class="map-toolbar">
+            <div class="map-legend tiny muted">
+              <span><i class="legend-door"></i>黃色粗線＝門（可通行）</span>
+              <span><i class="legend-wall"></i>實線框＝牆壁（無法通過）</span>
+            </div>
+            <div class="map-nav-controls">
+              <button id="btn-pan-left" class="btn btn-xs btn-ghost" title="往左移地圖">←</button>
+              <button id="btn-pan-up" class="btn btn-xs btn-ghost" title="往上移地圖">↑</button>
+              <button id="btn-pan-down" class="btn btn-xs btn-ghost" title="往下移地圖">↓</button>
+              <button id="btn-pan-right" class="btn btn-xs btn-ghost" title="往右移地圖">→</button>
+              <button id="btn-center-me" class="btn btn-xs btn-secondary" title="置中到自己">⌖ 置中到我</button>
+              <button id="btn-zoom-out" class="btn btn-xs btn-ghost" title="縮小">－</button>
+              <span id="map-zoom-label" class="tiny muted">100%</span>
+              <button id="btn-zoom-in" class="btn btn-xs btn-ghost" title="放大">＋</button>
+            </div>
           </div>
 
-          <div id="map-grid" class="map-grid"></div>
+          <div id="map-viewport" class="map-viewport">
+            <div id="map-canvas" class="map-canvas">
+              <div id="map-grid" class="map-grid"></div>
+            </div>
+          </div>
 
           <div id="current-room-card" class="current-room-card"></div>
 
@@ -150,6 +166,7 @@
 
             <div class="sub-box">
               <h4>我的即時能力值</h4>
+              <p class="tiny muted" style="margin-bottom:6px">所有能力增減皆由卡片效果與自動擲骰檢定套用。</p>
               <div id="my-stats" class="stats-list"></div>
             </div>
 
@@ -196,7 +213,7 @@
           <div id="tab-party" class="side-content">
             <div class="sub-box">
               <h4>全員即時能力一覽</h4>
-              <p class="tiny muted" style="margin-bottom:8px">所有玩家可互相查看即時能力值；若劇本或道具啟用隱藏機制，該玩家能力將顯示為「已隱藏」。</p>
+              <p class="tiny muted" style="margin-bottom:8px">所有玩家可互相查看即時能力值與持有的所有卡片（點擊卡片可看完整效果）；若劇本或道具啟用隱藏機制，該玩家能力將顯示為「已隱藏」。</p>
               <div id="party-list" class="party-list"></div>
             </div>
           </div>
@@ -270,6 +287,7 @@
       <p id="cd-owner" class="tiny muted"></p>
       <div class="cd-text" id="cd-text"></div>
       <div class="cd-effect" id="cd-effect"></div>
+      <div class="cd-roll hidden" id="cd-roll"></div>
       <div class="cd-auto hidden" id="cd-auto"></div>
       <div class="modal-actions" style="justify-content:center;margin-top:14px">
         <button id="btn-card-ok" class="btn btn-primary">知道了</button>
