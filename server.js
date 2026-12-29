@@ -436,6 +436,7 @@ function buildStateForPlayer(room, playerId) {
         characterId: p.characterId,
         variant: p.variant || 'A',
         connected: p.connected,
+        isBot: Boolean(p.isBot),
         floor: p.floor,
         x: p.x,
         y: p.y,
@@ -471,6 +472,137 @@ function broadcastRoom(room) {
   for (const p of room.players) {
     if (p.socketId) io.to(p.socketId).emit('room:state', buildStateForPlayer(room, p.playerId));
   }
+}
+
+
+const BOT_NAMES = ['蒸氣小幫手', '發條代打員', '黃銅AI', '齒輪路人', '自動米寶'];
+
+function pickBotCharacter(room) {
+  return CHARACTERS.find((c) => !room.players.some((p) => p.characterId === c.id)) || CHARACTERS[0];
+}
+
+function advanceTurn(room) {
+  if (room.pendingTile || room.turnOrder.length === 0) return;
+  room.turnIndex = (room.turnIndex + 1) % room.turnOrder.length;
+  if (room.turnIndex === 0) room.round += 1;
+  const nextPlayer = room.players.find((p) => p.playerId === room.turnOrder[room.turnIndex]);
+  if (nextPlayer) nextPlayer.movesLeft = null;
+  addLog(room, `⏭ 進入第 ${room.round} 輪，輪到「${nextPlayer ? nextPlayer.name : '下一位'}」行動（請先擲移動骰）。`, 'turn');
+  broadcastRoom(room);
+  scheduleBotTurn(room);
+}
+
+function scheduleBotTurn(room) {
+  if (room.phase !== 'explore' && room.phase !== 'haunt') return;
+  if (room.botTimer) {
+    clearTimeout(room.botTimer);
+    room.botTimer = null;
+  }
+  const active = room.players.find((p) => p.playerId === room.turnOrder[room.turnIndex]);
+  if (!active || !active.isBot) return;
+
+  room.botTimer = setTimeout(() => {
+    room.botTimer = null;
+    if (room.phase !== 'explore' && room.phase !== 'haunt') return;
+    const p = room.players.find((x) => x.playerId === room.turnOrder[room.turnIndex]);
+    if (!p || !p.isBot) return;
+
+    // 1. 尚未擲移動骰
+    if (p.movesLeft === null) {
+      const ch = CHARACTERS.find((c) => c.id === p.characterId);
+      const st = getCharStats(ch, p.variant);
+      const speedVal = st ? st.speed.track[p.statsIndex.speed ?? 3] : 3;
+      const res = rollBetrayalDice(Math.max(1, speedVal));
+      p.movesLeft = Math.max(1, res.total);
+      room.lastDice = { playerName: p.name, reason: `移動骰（電腦速度 ${speedVal} 顆 → ${p.movesLeft} 步）`, ...res, time: Date.now() };
+      addLog(room, `🤖「${p.name}」擲移動骰 ＝ ${res.total} → 可移動 ${p.movesLeft} 步！`, 'dice');
+      broadcastRoom(room);
+      scheduleBotTurn(room);
+      return;
+    }
+
+    // 2. 步數已用完 → 結束回合
+    if (p.movesLeft <= 0) {
+      advanceTurn(room);
+      return;
+    }
+
+    // 3. 嘗試移動 1 步
+    const cur = findTile(room, p.floor, p.x, p.y);
+    if (!cur) {
+      p.movesLeft = 0;
+      advanceTurn(room);
+      return;
+    }
+
+    const openDirs = Object.keys(DIRS).filter((d) => cur.doors && cur.doors[d]);
+    // 優先探索未開啟房間
+    let chosen = openDirs.find((d) => {
+      const nx = p.x + DIRS[d].dx;
+      const ny = p.y + DIRS[d].dy;
+      return nx >= -3 && nx <= 3 && ny >= -3 && ny <= 3 && !findTile(room, p.floor, nx, ny);
+    });
+    if (!chosen) {
+      const validExisting = openDirs.filter((d) => {
+        const nx = p.x + DIRS[d].dx;
+        const ny = p.y + DIRS[d].dy;
+        const ex = findTile(room, p.floor, nx, ny);
+        return ex && ex.doors && ex.doors[DIRS[d].opp];
+      });
+      if (validExisting.length > 0) {
+        chosen = validExisting[Math.floor(Math.random() * validExisting.length)];
+      }
+    }
+
+    if (!chosen) {
+      if (cur.connectsTo) {
+        const dst = cur.connectsTo;
+        p.floor = dst.floor;
+        p.x = dst.x;
+        p.y = dst.y;
+        p.movesLeft -= 1;
+        addLog(room, `🤖「${p.name}」透過【${cur.icon} ${cur.name}】前往其他樓層。`, 'move');
+        broadcastRoom(room);
+        scheduleBotTurn(room);
+      } else {
+        p.movesLeft = 0;
+        advanceTurn(room);
+      }
+      return;
+    }
+
+    const nx = p.x + DIRS[chosen].dx;
+    const ny = p.y + DIRS[chosen].dy;
+    const existing = findTile(room, p.floor, nx, ny);
+    if (existing) {
+      finalizeEnterTile(room, p, existing, false);
+    } else {
+      const deckIdx = pickWeightedRoomIndex(room.roomDeck, p.floor);
+      const drawn = deckIdx === -1
+        ? { id: `extra_${p.floor}_${nx}_${ny}`, name: '閒置桌區', icon: '🏚️', doors: { N: true, E: true, S: true, W: true }, cardType: null, description: '積滿灰塵的空房間。', special: null, connectsTo: null }
+        : room.roomDeck.splice(deckIdx, 1)[0];
+      const baseDoors = drawn.doors ? { ...drawn.doors } : { N: true, E: true, S: true, W: true };
+      const req = DIRS[chosen].opp;
+      let rot = 0;
+      let matched = false;
+      for (let r = 0; r < 4; r++) {
+        if (rotateDoorsCW(baseDoors, r)[req]) { rot = r; matched = true; break; }
+      }
+      if (!matched) baseDoors[req] = true;
+      const newTile = {
+        ...drawn,
+        floor: p.floor,
+        x: nx,
+        y: ny,
+        doors: rotateDoorsCW(baseDoors, rot),
+        triggered: drawn.cardType === null
+      };
+      room.tiles.push(newTile);
+      finalizeEnterTile(room, p, newTile, true);
+    }
+    broadcastRoom(room);
+    scheduleBotTurn(room);
+  }, 650);
 }
 
 function findPlayerContext(socketId) {
@@ -555,6 +687,63 @@ io.on('connection', (socket) => {
     broadcastRoom(room);
   });
 
+
+  socket.on('lobby:addBot', (_, cb) => {
+    const ctx = findPlayerContext(socket.id);
+    if (!ctx || ctx.room.phase !== 'lobby') return;
+    const { room, player } = ctx;
+    if (player.playerId !== room.hostPlayerId) {
+      if (cb) cb({ ok: false, error: '只有房主可以新增電腦玩家。' });
+      return;
+    }
+    if (room.players.length >= 6) {
+      if (cb) cb({ ok: false, error: '房間已滿（最多 6 人）。' });
+      return;
+    }
+    const ch = pickBotCharacter(room);
+    const botCount = room.players.filter((p) => p.isBot).length;
+    const botName = `${BOT_NAMES[botCount % BOT_NAMES.length]} #${botCount + 1}`;
+    const variant = Math.random() < 0.5 ? 'A' : 'B';
+    room.players.push({
+      playerId: `bot_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      socketId: null,
+      isBot: true,
+      name: botName,
+      characterId: ch.id,
+      variant,
+      connected: true,
+      floor: 'ground',
+      x: 0,
+      y: 0,
+      statsIndex: { speed: 3, might: 3, sanity: 3, knowledge: 3 },
+      cards: [],
+      movesLeft: null,
+      usedSpecials: [],
+      hideStats: false,
+      hideStatsLabel: '',
+      alive: true
+    });
+    addLog(room, `🤖 房主加入了電腦玩家「${botName}」（${ch.name} · ${variant} 面）。`, 'system');
+    if (cb) cb({ ok: true });
+    broadcastRoom(room);
+  });
+
+  socket.on('lobby:removeBot', (_, cb) => {
+    const ctx = findPlayerContext(socket.id);
+    if (!ctx || ctx.room.phase !== 'lobby') return;
+    const { room, player } = ctx;
+    if (player.playerId !== room.hostPlayerId) return;
+    for (let i = room.players.length - 1; i >= 0; i--) {
+      if (room.players[i].isBot) {
+        const [removed] = room.players.splice(i, 1);
+        addLog(room, `移除了電腦玩家「${removed.name}」。`, 'system');
+        break;
+      }
+    }
+    if (cb) cb({ ok: true });
+    broadcastRoom(room);
+  });
+
   socket.on('game:start', (_, cb) => {
     const ctx = findPlayerContext(socket.id);
     if (!ctx) return;
@@ -572,6 +761,7 @@ io.on('connection', (socket) => {
     initGameState(room);
     if (cb) cb({ ok: true });
     broadcastRoom(room);
+    scheduleBotTurn(room);
   });
 
   socket.on('game:rollMove', (_, cb) => {
@@ -834,14 +1024,7 @@ io.on('connection', (socket) => {
   socket.on('game:endTurn', () => {
     const ctx = findPlayerContext(socket.id);
     if (!ctx || (ctx.room.phase !== 'explore' && ctx.room.phase !== 'haunt')) return;
-    const { room } = ctx;
-    if (room.pendingTile || room.turnOrder.length === 0) return;
-    room.turnIndex = (room.turnIndex + 1) % room.turnOrder.length;
-    if (room.turnIndex === 0) room.round += 1;
-    const nextPlayer = room.players.find((p) => p.playerId === room.turnOrder[room.turnIndex]);
-    if (nextPlayer) nextPlayer.movesLeft = null;
-    addLog(room, `⏭ 進入第 ${room.round} 輪，輪到「${nextPlayer ? nextPlayer.name : '下一位'}」行動（請先擲移動骰）。`, 'turn');
-    broadcastRoom(room);
+    advanceTurn(ctx.room);
   });
 
   socket.on('npc:move', ({ instanceId, dx, dy }) => {
@@ -884,6 +1067,7 @@ io.on('connection', (socket) => {
     const ctx = findPlayerContext(socket.id);
     if (!ctx || ctx.player.playerId !== ctx.room.hostPlayerId) return;
     const { room } = ctx;
+    if (room.botTimer) { clearTimeout(room.botTimer); room.botTimer = null; }
     room.phase = 'lobby';
     room.haunt = null;
     room.npcs = [];

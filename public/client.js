@@ -68,6 +68,35 @@ function getDoorClasses(doors) {
   return ['N', 'E', 'S', 'W'].map((d) => (doors[d] ? `door-${d}` : `wall-${d}`)).join(' ');
 }
 
+
+const audio = window.WeizhuoAudio;
+function syncMuteButtons() {
+  const label = audio && audio.muted ? '🔇 靜音中' : '🔊 音效開';
+  ['btn-mute-lobby', 'btn-mute-game'].forEach((id) => {
+    const el = $(id);
+    if (el) el.textContent = label;
+  });
+}
+document.addEventListener('pointerdown', () => audio && audio.unlock(), { once: true });
+['btn-mute-lobby', 'btn-mute-game'].forEach((id) => {
+  const el = $(id);
+  if (el) el.addEventListener('click', () => { if (audio) audio.toggleMute(); syncMuteButtons(); });
+});
+syncMuteButtons();
+
+if ($('btn-add-bot')) {
+  $('btn-add-bot').addEventListener('click', () => {
+    audio && audio.playClick();
+    socket.emit('lobby:addBot', {}, (res) => { if (res && !res.ok) alert(res.error); });
+  });
+}
+if ($('btn-remove-bot')) {
+  $('btn-remove-bot').addEventListener('click', () => {
+    audio && audio.playClick();
+    socket.emit('lobby:removeBot');
+  });
+}
+
 // 1. 首頁事件
 const savedName = localStorage.getItem('weizhuo_player_name');
 if (savedName) $('input-name').value = savedName;
@@ -152,6 +181,7 @@ function showMoveMsg(msg) {
 }
 
 $('btn-roll-move').addEventListener('click', () => {
+  audio && audio.playDice();
   socket.emit('game:rollMove', {}, (res) => {
     if (res && !res.ok) showMoveMsg(res.error);
   });
@@ -173,6 +203,7 @@ $('btn-end-turn').addEventListener('click', () => {
 // 4. 旋轉與確認放置新房間
 $('btn-rotate-tile').addEventListener('click', () => {
   $('pt-error').textContent = '';
+  audio && audio.playRotate();
   socket.emit('game:rotatePendingTile', {}, (res) => {
     if (res && !res.ok) $('pt-error').textContent = res.error || '';
   });
@@ -180,6 +211,7 @@ $('btn-rotate-tile').addEventListener('click', () => {
 
 $('btn-confirm-tile').addEventListener('click', () => {
   $('pt-error').textContent = '';
+  audio && audio.playDoorOpen();
   socket.emit('game:confirmPendingTile', {}, (res) => {
     if (res && !res.ok) $('pt-error').textContent = res.error || '';
   });
@@ -240,6 +272,7 @@ $('btn-open-manual').addEventListener('click', () => switchSideTab('manual'));
 $('btn-roll').addEventListener('click', () => {
   const count = Number($('dice-count').value) || 3;
   const reason = $('dice-reason').value.trim() || '一般檢定';
+  audio && audio.playDice();
   socket.emit('game:rollDice', { count, reason });
 });
 
@@ -267,6 +300,8 @@ function renderLobby() {
   const me = getMe();
   const isHost = me && me.playerId === state.hostPlayerId;
   $('btn-start').disabled = !isHost;
+  if ($('btn-add-bot')) $('btn-add-bot').disabled = !isHost || state.players.length >= 6;
+  if ($('btn-remove-bot')) $('btn-remove-bot').disabled = !isHost || !state.players.some((p) => p.isBot);
   $('lobby-wait-msg').textContent = isHost ? '隨時可以開始（2～6 人或單人測試都行）' : '等待房主按下開始…';
 
   const charGrid = $('char-grid');
@@ -313,7 +348,7 @@ function renderLobby() {
   list.innerHTML = state.players
     .map((p) => {
       const ch = getChar(p.characterId);
-      const badge = p.playerId === state.hostPlayerId ? '👑 ' : '';
+      const badge = p.playerId === state.hostPlayerId ? '👑 ' : (p.isBot ? '🤖 ' : '');
       return `<div class="player-chip">${badge}${p.name} ${ch ? `· ${ch.avatar}` : '· 未選角'} ${p.connected ? '' : '(離線)'}</div>`;
     })
     .join('');
@@ -559,6 +594,7 @@ function renderParty() {
         <div class="party-meta">
           <div class="party-name-row">
             <strong>${p.name}${isMe ? '（你）' : ''}</strong>
+            ${p.isBot ? '<span class="mini-badge turn">電腦</span>' : ''}
             ${p.isTraitor ? '<span class="mini-badge traitor">叛徒</span>' : ''}
             ${isTurn ? '<span class="mini-badge turn">行動中</span>' : ''}
             ${!p.connected ? '<span class="mini-badge offline">離線</span>' : ''}
@@ -793,6 +829,8 @@ function renderGame() {
 
 socket.on('room:state', (nextState) => {
   const firstEnterGame = state && state.phase === 'lobby' && nextState.phase === 'explore';
+  const justTriggeredHaunt = state && state.phase === 'explore' && nextState.phase === 'haunt';
+  if (justTriggeredHaunt && audio) audio.playHauntAlarm();
   state = nextState;
 
   if (firstEnterGame) {
@@ -805,6 +843,11 @@ socket.on('room:state', (nextState) => {
     initializedCardUid = true;
   }
 
+  if (audio) {
+    if (state.phase === 'lobby') audio.setBgmMode('lobby');
+    else if (state.phase === 'haunt') audio.setBgmMode('haunt');
+    else audio.setBgmMode('explore');
+  }
   if (state.phase === 'lobby') {
     $('pending-tile-modal').classList.add('hidden');
     closeCardModal();
@@ -814,6 +857,7 @@ socket.on('room:state', (nextState) => {
     // 自動彈出剛觸發的新卡片效果
     if (state.lastCard && state.lastCard.uid && state.lastCard.uid !== lastShownCardUid) {
       lastShownCardUid = state.lastCard.uid;
+      audio && audio.playCard(state.lastCard.type);
       openCardModal(state.lastCard, `自動觸發 · ${state.lastCard.playerName}`);
     }
   }
