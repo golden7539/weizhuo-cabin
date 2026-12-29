@@ -594,13 +594,17 @@ function advanceTurn(room) {
   if (
     room.phase === 'haunt' &&
     room.haunt &&
-    room.haunt.coop &&
     room.haunt.deadlineRound &&
     room.round > room.haunt.deadlineRound
   ) {
     room.phase = 'ended';
-    room.haunt.winner = 'crisis';
-    room.haunt.winReason = `超過 ${room.haunt.roundLimit} 輪限制仍未完成解除（進度 ${room.haunt.survivorProgress}/${room.haunt.survivorGoal}），全員合作失敗！`;
+    if (room.haunt.coop) {
+      room.haunt.winner = 'crisis';
+      room.haunt.winReason = `超過 ${room.haunt.roundLimit} 輪限制仍未完成解除（進度 ${room.haunt.survivorProgress}/${room.haunt.survivorGoal}），全員合作失敗！`;
+    } else {
+      room.haunt.winner = 'traitor';
+      room.haunt.winReason = `生存者未能在 ${room.haunt.roundLimit} 輪內解除作祟（進度 ${room.haunt.survivorProgress}/${room.haunt.survivorGoal}），叛徒「${room.haunt.traitorPlayerName || '叛徒'}」拖延成功獲勝！`;
+    }
     addLog(room, `💥 遊戲結束！${room.haunt.winReason}`, 'haunt');
     broadcastRoom(room);
     return;
@@ -1237,13 +1241,15 @@ io.on('connection', (socket) => {
 
     const ch = CHARACTERS.find((c) => c.id === player.characterId);
     const st = getCharStats(ch, player.variant);
-    const dieCount = Math.max(1, Math.min(8, st ? st[stat].track[player.statsIndex[stat] ?? 3] : 3));
+    const baseDice = st ? st[stat].track[player.statsIndex[stat] ?? 3] : 3;
+    const bonusDice = isTraitor ? (Number(cfg.traitorDiceBonus) || 0) : 0;
+    const dieCount = Math.max(1, Math.min(8, baseDice + bonusDice));
     const roll = rollBetrayalDice(dieCount);
     const passed = roll.total >= target;
 
     room.lastDice = {
       playerName: player.name,
-      reason: `【劇本目標】${label}（${statLabels[stat]} ${dieCount} 顆，需 ≥ ${target}）`,
+      reason: `【劇本目標】${label}（${statLabels[stat]} ${baseDice}${bonusDice > 0 ? `+${bonusDice}` : ''}＝${dieCount} 顆，需 ≥ ${target}）`,
       ...roll,
       time: Date.now()
     };

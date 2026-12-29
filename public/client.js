@@ -809,11 +809,12 @@ function renderManual() {
           <div class="hp-bar"><div class="hp-fill surv" style="width:${survPct}%"></div></div>
         </div>
         ${hs.coop
-          ? `<div class="tiny" style="color:#ffd43b;margin-top:4px">⏱ 限時輪次：第 ${state.round} / ${hs.deadlineRound || '-'} 輪</div>`
+          ? `<div class="tiny" style="color:#ffd43b;margin-top:4px">⏱ 限時輪次：第 ${state.round} / ${hs.deadlineRound || '-'} 輪（成功需擲出 ≥ ${cfg ? cfg.survivorRollTarget : 4}）</div>`
           : `<div class="hp-row" style="margin-top:6px">
-              <span>🔪 叛徒作祟進度：<strong>${hs.traitorProgress} / ${hs.traitorGoal}</strong></span>
+              <span>🔪 叛徒作祟進度：<strong>${hs.traitorProgress} / ${hs.traitorGoal}</strong>${cfg && cfg.traitorDiceBonus ? ` <em style="color:#ff9482">（強化 +${cfg.traitorDiceBonus} 骰）</em>` : ''}</span>
               <div class="hp-bar"><div class="hp-fill trai" style="width:${traiPct}%"></div></div>
-            </div>`
+            </div>
+            ${hs.deadlineRound ? `<div class="tiny" style="color:#ffd43b;margin-top:4px">⏱ 對抗限時：第 ${state.round} / ${hs.deadlineRound} 輪（超時判叛徒勝）</div>` : ''}`
         }
         ${isEnded
           ? `<div class="ht-role ${hs.winner === 'survivors' ? 'coop' : 'traitor'}" style="margin-top:8px">🏁 ${hs.winReason || '遊戲已結束'}</div>`
