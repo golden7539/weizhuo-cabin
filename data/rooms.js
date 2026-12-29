@@ -6,6 +6,7 @@
 const STARTING_ROOMS = [
   {
     id: 'start_ground',
+    image: 'images/rooms/start_ground.jpg',
     name: '一樓營業大廳',
     floor: 'ground',
     x: 0,
@@ -17,6 +18,7 @@ const STARTING_ROOMS = [
   },
   {
     id: 'start_upper',
+    image: 'images/rooms/start_upper.jpg',
     name: '二樓包廂走廊',
     floor: 'upper',
     x: 0,
@@ -28,6 +30,7 @@ const STARTING_ROOMS = [
   },
   {
     id: 'start_basement',
+    image: 'images/rooms/start_basement.jpg',
     name: '地下室倉儲口',
     floor: 'basement',
     x: 0,

@@ -189,6 +189,7 @@ function triggerHaunt(room, triggeringPlayer, forcedHauntId = null) {
       npcId: entry.npcId,
       name: def ? def.name : entry.npcId,
       avatar: def ? def.avatar : '❓',
+      image: def ? def.image : null,
       owner: def ? def.owner : 'traitor',
       speed: def ? def.speed : 3,
       power: def ? def.power : 3,

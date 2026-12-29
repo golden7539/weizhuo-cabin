@@ -8,6 +8,7 @@
 module.exports = {
   ghost_clerk: {
     id: 'ghost_clerk',
+    image: 'images/npcs/ghost_clerk.jpg',
     name: '加班店員幽靈',
     avatar: '👻',
     owner: 'traitor',
@@ -24,6 +25,7 @@ module.exports = {
   },
   shop_cat: {
     id: 'shop_cat',
+    image: 'images/npcs/shop_cat.jpg',
     name: '鎮店橘貓「胖達」',
     avatar: '🐈',
     owner: 'system',
@@ -40,6 +42,7 @@ module.exports = {
   },
   rule_golem: {
     id: 'rule_golem',
+    image: 'images/npcs/rule_golem.jpg',
     name: '厚重規則書傀儡',
     avatar: '📚',
     owner: 'traitor',
@@ -56,6 +59,7 @@ module.exports = {
   },
   snack_gremlin: {
     id: 'snack_gremlin',
+    image: 'images/npcs/snack_gremlin.jpg',
     name: '掉屑零食妖精',
     avatar: '🍿',
     owner: 'traitor',
@@ -72,6 +76,7 @@ module.exports = {
   },
   missing_meeple: {
     id: 'missing_meeple',
+    image: 'images/npcs/missing_meeple.jpg',
     name: '失蹤米寶軍團',
     avatar: '♟️',
     owner: 'traitor',
@@ -88,6 +93,7 @@ module.exports = {
   },
   overtime_boss: {
     id: 'overtime_boss',
+    image: 'images/npcs/overtime_boss.jpg',
     name: '神祕店長投影',
     avatar: '🕶️',
     owner: 'system',

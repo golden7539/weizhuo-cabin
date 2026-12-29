@@ -250,7 +250,10 @@ function renderMap() {
       const tile = state.tiles.find((t) => t.floor === viewingFloor && t.x === x && t.y === y);
       const cell = document.createElement('div');
       const isMeHere = me && me.floor === viewingFloor && me.x === x && me.y === y;
-      cell.className = `tile-cell ${tile ? 'revealed' : ''} ${isMeHere ? 'is-me' : ''}`;
+      cell.className = `tile-cell ${tile ? 'revealed' : ''} ${tile && tile.image ? 'has-art' : ''} ${isMeHere ? 'is-me' : ''}`;
+      if (tile && tile.image) {
+        cell.style.backgroundImage = `url('${tile.image}')`;
+      }
 
       const playersHere = state.players.filter((p) => p.floor === viewingFloor && p.x === x && p.y === y);
       const npcsHere = state.npcs.filter((n) => n.floor === viewingFloor && n.x === x && n.y === y);
@@ -263,7 +266,7 @@ function renderMap() {
           })
           .join('') +
         npcsHere
-          .map((n) => `<span class="token-npc" title="NPC：${n.name}">${n.avatar}</span>`)
+          .map((n) => n.image ? `<img class="token-npc-img" src="${n.image}" alt="${n.name}" title="NPC：${n.name}" />` : `<span class="token-npc" title="NPC：${n.name}">${n.avatar}</span>`)
           .join('');
 
       if (tile) {
@@ -401,21 +404,24 @@ function renderNpcs() {
     const el = document.createElement('div');
     el.className = 'npc-card';
     el.innerHTML = `
-      <div class="npc-head">
-        <strong>${npc.avatar} ${npc.name}</strong>
-        <span class="tiny muted">${npc.owner === 'traitor' ? '叛徒操控' : '系統/中立'}</span>
-      </div>
-      <div class="tiny muted">位置：${floorNames[npc.floor] || npc.floor} (${npc.x},${npc.y}) ｜ 狀態：${npc.hp}/${npc.maxHp} ｜ 力量：${npc.power}</div>
-      <div class="tiny" style="margin-top:4px">${npc.description}</div>
-      ${npc.lastQuote ? `<div class="tiny" style="margin-top:4px;color:#fcd34d">💬 ${npc.lastQuote}</div>` : ''}
-      <div class="npc-actions">
-        <button class="btn btn-xs" data-nm="0,-1">↑</button>
-        <button class="btn btn-xs" data-nm="0,1">↓</button>
-        <button class="btn btn-xs" data-nm="-1,0">←</button>
-        <button class="btn btn-xs" data-nm="1,0">→</button>
-        <button class="btn btn-xs" data-hp="-1">血量 -1</button>
-        <button class="btn btn-xs" data-hp="1">血量 +1</button>
-        <button class="btn btn-xs btn-secondary" data-say="1">講台詞</button>
+      ${npc.image ? `<img class="npc-portrait" src="${npc.image}" alt="${npc.name}" />` : ''}
+      <div class="npc-body">
+        <div class="npc-head">
+          <strong>${npc.avatar} ${npc.name}</strong>
+          <span class="tiny muted">${npc.owner === 'traitor' ? '叛徒操控' : '系統/中立'}</span>
+        </div>
+        <div class="tiny muted">位置：${floorNames[npc.floor] || npc.floor} (${npc.x},${npc.y}) ｜ 狀態：${npc.hp}/${npc.maxHp} ｜ 力量：${npc.power}</div>
+        <div class="tiny" style="margin-top:4px">${npc.description}</div>
+        ${npc.lastQuote ? `<div class="tiny" style="margin-top:4px;color:#f2ca74">💬 ${npc.lastQuote}</div>` : ''}
+        <div class="npc-actions">
+          <button class="btn btn-xs" data-nm="0,-1">↑</button>
+          <button class="btn btn-xs" data-nm="0,1">↓</button>
+          <button class="btn btn-xs" data-nm="-1,0">←</button>
+          <button class="btn btn-xs" data-nm="1,0">→</button>
+          <button class="btn btn-xs" data-hp="-1">血量 -1</button>
+          <button class="btn btn-xs" data-hp="1">血量 +1</button>
+          <button class="btn btn-xs btn-secondary" data-say="1">講台詞</button>
+        </div>
       </div>
     `;
     el.querySelectorAll('[data-nm]').forEach((b) => {
