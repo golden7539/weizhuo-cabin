@@ -16,6 +16,7 @@
 const STARTING_ROOMS = [
   {
     id: 'start_entrance',
+    doors: { N: true, E: false, S: false, W: false },
     image: 'images/rooms/start_entrance.jpg',
     name: '入口門口',
     floor: 'ground',
@@ -31,6 +32,7 @@ const STARTING_ROOMS = [
   },
   {
     id: 'start_ground',
+    doors: { N: true, E: true, S: true, W: true },
     image: 'images/rooms/start_ground.jpg',
     name: '一樓營業大廳',
     floor: 'ground',
@@ -46,6 +48,7 @@ const STARTING_ROOMS = [
   },
   {
     id: 'start_stairs',
+    doors: { N: true, E: true, S: true, W: true },
     image: 'images/rooms/start_stairs.jpg',
     name: '二樓樓梯',
     floor: 'ground',
@@ -61,6 +64,7 @@ const STARTING_ROOMS = [
   },
   {
     id: 'start_upper',
+    doors: { N: true, E: true, S: true, W: true },
     image: 'images/rooms/start_upper.jpg',
     name: '二樓包廂走廊',
     floor: 'upper',
@@ -76,6 +80,7 @@ const STARTING_ROOMS = [
   },
   {
     id: 'start_basement',
+    doors: { N: true, E: true, S: true, W: true },
     image: 'images/rooms/start_basement.jpg',
     name: '地下室倉儲口',
     floor: 'basement',
@@ -95,6 +100,7 @@ const ROOM_DECK = [
   // ★ 高機率地下室通道房間（weight: 4）
   {
     id: 'r_elevator',
+    doors: { N: true, E: false, S: true, W: false },
     image: 'images/rooms/r_elevator.jpg',
     name: '老舊貨梯',
     floors: ['ground', 'upper'],
@@ -108,6 +114,7 @@ const ROOM_DECK = [
   },
   {
     id: 'r_collapsed_floor',
+    doors: { N: true, E: true, S: true, W: false },
     image: 'images/rooms/r_collapsed_floor.jpg',
     name: '塌陷的木地板',
     floors: ['ground', 'upper'],
@@ -123,6 +130,7 @@ const ROOM_DECK = [
   // 一樓營業區
   {
     id: 'r_counter',
+    doors: { N: true, E: true, S: true, W: false },
     image: 'images/rooms/r_counter.jpg',
     name: '落灰櫃檯',
     floors: ['ground'],
@@ -134,6 +142,7 @@ const ROOM_DECK = [
   },
   {
     id: 'r_snack_bar',
+    doors: { N: false, E: true, S: true, W: true },
     image: 'images/rooms/r_snack_bar.jpg',
     name: '停電飲料吧台',
     floors: ['ground'],
@@ -150,6 +159,7 @@ const ROOM_DECK = [
   },
   {
     id: 'r_gacha',
+    doors: { N: true, E: false, S: true, W: false },
     image: 'images/rooms/r_gacha.jpg',
     name: '壞掉的扭蛋機',
     floors: ['ground'],
@@ -161,6 +171,7 @@ const ROOM_DECK = [
   },
   {
     id: 'r_display_wall',
+    doors: { N: true, E: true, S: false, W: false },
     image: 'images/rooms/r_display_wall.jpg',
     name: '二手寄賣牆',
     floors: ['ground'],
@@ -172,6 +183,7 @@ const ROOM_DECK = [
   },
   {
     id: 'r_table_1',
+    doors: { N: true, E: true, S: true, W: true },
     image: 'images/rooms/r_table_1.jpg',
     name: '靠窗派對桌',
     floors: ['ground'],
@@ -183,6 +195,7 @@ const ROOM_DECK = [
   },
   {
     id: 'r_sleeve_shelf',
+    doors: { N: true, E: true, S: true, W: false },
     image: 'images/rooms/r_sleeve_shelf.jpg',
     name: '卡套與配件區',
     floors: ['ground', 'basement'],
@@ -196,6 +209,7 @@ const ROOM_DECK = [
   // 二樓包廂區
   {
     id: 'r_vip_a',
+    doors: { N: false, E: false, S: true, W: false },
     image: 'images/rooms/r_vip_a.jpg',
     name: '隔音豪華包廂 A',
     floors: ['upper'],
@@ -212,6 +226,7 @@ const ROOM_DECK = [
   },
   {
     id: 'r_vip_b',
+    doors: { N: true, E: true, S: false, W: false },
     image: 'images/rooms/r_vip_b.jpg',
     name: '冷氣漏水包廂 B',
     floors: ['upper'],
@@ -223,6 +238,7 @@ const ROOM_DECK = [
   },
   {
     id: 'r_escape_remnant',
+    doors: { N: true, E: false, S: true, W: false },
     image: 'images/rooms/r_escape_remnant.jpg',
     name: '密室逃脫殘骸',
     floors: ['upper'],
@@ -234,6 +250,7 @@ const ROOM_DECK = [
   },
   {
     id: 'r_manga_corner',
+    doors: { N: true, E: true, S: true, W: false },
     image: 'images/rooms/r_manga_corner.jpg',
     name: '舊漫畫與說明書角',
     floors: ['upper', 'ground'],
@@ -245,6 +262,7 @@ const ROOM_DECK = [
   },
   {
     id: 'r_balcony',
+    doors: { N: false, E: false, S: true, W: false },
     image: 'images/rooms/r_balcony.jpg',
     name: '堆滿紙箱的陽台',
     floors: ['upper'],
@@ -256,6 +274,7 @@ const ROOM_DECK = [
   },
   {
     id: 'r_board_wall',
+    doors: { N: false, E: true, S: true, W: false },
     image: 'images/rooms/r_board_wall.jpg',
     name: '戰績白板室',
     floors: ['upper'],
@@ -274,6 +293,7 @@ const ROOM_DECK = [
   // 地下室倉儲區
   {
     id: 'r_boss_room',
+    doors: { N: false, E: false, S: true, W: false },
     image: 'images/rooms/r_boss_room.jpg',
     name: '店長神秘小房間',
     floors: ['basement'],
@@ -290,6 +310,7 @@ const ROOM_DECK = [
   },
   {
     id: 'r_lost_dice',
+    doors: { N: true, E: true, S: true, W: true },
     image: 'images/rooms/r_lost_dice.jpg',
     name: '失蹤骰子坑',
     floors: ['basement'],
@@ -306,6 +327,7 @@ const ROOM_DECK = [
   },
   {
     id: 'r_unopened',
+    doors: { N: false, E: false, S: true, W: false },
     image: 'images/rooms/r_unopened.jpg',
     name: '絕版未拆封禁區',
     floors: ['basement'],
@@ -322,6 +344,7 @@ const ROOM_DECK = [
   },
   {
     id: 'r_fuse_box',
+    doors: { N: true, E: true, S: false, W: false },
     image: 'images/rooms/r_fuse_box.jpg',
     name: '老舊總電箱',
     floors: ['basement'],
@@ -338,6 +361,7 @@ const ROOM_DECK = [
   },
   {
     id: 'r_trash_heap',
+    doors: { N: true, E: true, S: true, W: false },
     image: 'images/rooms/r_trash_heap.jpg',
     name: '破盒回收堆',
     floors: ['basement', 'ground'],
@@ -349,6 +373,7 @@ const ROOM_DECK = [
   },
   {
     id: 'r_secret_table',
+    doors: { N: true, E: false, S: true, W: false },
     image: 'images/rooms/r_secret_table.jpg',
     name: '地下秘密長桌',
     floors: ['basement'],

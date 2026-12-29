@@ -9,8 +9,22 @@ if (!playerId) {
 
 let state = null;
 let viewingFloor = 'ground';
+let lastShownCardUid = null;
+let initializedCardUid = false;
 
 const $ = (id) => document.getElementById(id);
+
+const FLOOR_NAMES = {
+  upper: '二樓',
+  ground: '一樓',
+  basement: '地下室'
+};
+
+const CARD_TYPE_LABELS = {
+  event: '事件卡',
+  item: '道具卡',
+  omen: '預兆卡'
+};
 
 function showView(viewId) {
   document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
@@ -21,7 +35,6 @@ function getMe() {
   if (!state) return null;
   return state.players.find((p) => p.playerId === playerId) || null;
 }
-
 
 function getCharStats(ch, variant = 'A') {
   if (ch && ch.variants) {
@@ -40,6 +53,11 @@ function summarizeVariantStats(ch, variant) {
 function getChar(charId) {
   if (!state || !state.meta) return null;
   return state.meta.characters.find((c) => c.id === charId) || null;
+}
+
+function getDoorClasses(doors) {
+  if (!doors) return '';
+  return ['N', 'E', 'S', 'W'].map((d) => (doors[d] ? `door-${d}` : `wall-${d}`)).join(' ');
 }
 
 // 1. 首頁事件
@@ -103,7 +121,7 @@ document.querySelectorAll('.floor-tab').forEach((btn) => {
     viewingFloor = btn.dataset.floor;
     renderFloorTabs();
     renderMap();
-  renderCurrentRoom();
+    renderCurrentRoom();
   });
 });
 
@@ -118,7 +136,11 @@ function showMoveMsg(msg) {
   const el = $('move-msg');
   if (!el) return;
   el.textContent = msg || '';
-  if (msg) setTimeout(() => { if (el.textContent === msg) el.textContent = ''; }, 2500);
+  if (msg) {
+    setTimeout(() => {
+      if (el.textContent === msg) el.textContent = '';
+    }, 2800);
+  }
 }
 
 $('btn-roll-move').addEventListener('click', () => {
@@ -136,13 +158,52 @@ document.querySelectorAll('[data-move]').forEach((btn) => {
   });
 });
 
-
-
 $('btn-end-turn').addEventListener('click', () => {
   socket.emit('game:endTurn');
 });
 
-// 4. 右側分頁切換
+// 4. 旋轉與確認放置新房間
+$('btn-rotate-tile').addEventListener('click', () => {
+  $('pt-error').textContent = '';
+  socket.emit('game:rotatePendingTile', {}, (res) => {
+    if (res && !res.ok) $('pt-error').textContent = res.error || '';
+  });
+});
+
+$('btn-confirm-tile').addEventListener('click', () => {
+  $('pt-error').textContent = '';
+  socket.emit('game:confirmPendingTile', {}, (res) => {
+    if (res && !res.ok) $('pt-error').textContent = res.error || '';
+  });
+});
+
+// 5. 卡片詳情視窗（自動抽卡或點擊物品欄開啟）
+function openCardModal(card, ownerLabel = '') {
+  if (!card) return;
+  const badge = $('cd-type-badge');
+  const typeClass = ['event', 'item', 'omen'].includes(card.type) ? card.type : 'item';
+  badge.className = `type-pill ${typeClass}`;
+  badge.textContent = card.typeName || CARD_TYPE_LABELS[card.type] || '卡片';
+
+  $('cd-icon').textContent = card.icon || '🃏';
+  $('cd-name').textContent = card.name || '未命名卡片';
+  $('cd-owner').textContent = ownerLabel || (card.playerName ? `獲得者：${card.playerName}` : '');
+  $('cd-text').textContent = card.text || '';
+  $('cd-effect').textContent = card.effect ? `效果：${card.effect}` : '';
+  $('card-detail-modal').classList.remove('hidden');
+}
+
+function closeCardModal() {
+  $('card-detail-modal').classList.add('hidden');
+}
+
+$('btn-close-card').addEventListener('click', closeCardModal);
+$('btn-card-ok').addEventListener('click', closeCardModal);
+$('card-detail-modal').addEventListener('click', (e) => {
+  if (e.target === $('card-detail-modal')) closeCardModal();
+});
+
+// 6. 右側分頁切換
 function switchSideTab(tabName) {
   document.querySelectorAll('.side-tab').forEach((t) => {
     t.classList.toggle('active', t.dataset.tab === tabName);
@@ -158,13 +219,7 @@ document.querySelectorAll('.side-tab').forEach((tab) => {
 
 $('btn-open-manual').addEventListener('click', () => switchSideTab('manual'));
 
-// 5. 抽牌、擲骰、測試作祟
-document.querySelectorAll('[data-draw]').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    socket.emit('game:drawCard', { type: btn.dataset.draw });
-  });
-});
-
+// 7. 擲骰檢定與測試作祟
 $('btn-roll').addEventListener('click', () => {
   const count = Number($('dice-count').value) || 3;
   const reason = $('dice-reason').value.trim() || '一般檢定';
@@ -177,7 +232,7 @@ $('btn-test-haunt').addEventListener('click', () => {
   switchSideTab('manual');
 });
 
-// 6. 聊天
+// 8. 聊天
 $('chat-form').addEventListener('submit', (e) => {
   e.preventDefault();
   const text = $('chat-input').value.trim();
@@ -247,7 +302,7 @@ function renderLobby() {
     .join('');
 }
 
-// 渲染地圖
+// 渲染地圖（含 4 面牆與門缺口視覺化）
 function renderMap() {
   const grid = $('map-grid');
   grid.innerHTML = '';
@@ -259,7 +314,9 @@ function renderMap() {
       const tile = state.tiles.find((t) => t.floor === viewingFloor && t.x === x && t.y === y);
       const cell = document.createElement('div');
       const isMeHere = me && me.floor === viewingFloor && me.x === x && me.y === y;
-      cell.className = `tile-cell ${tile ? 'revealed' : ''} ${tile && tile.image ? 'has-art' : ''} ${isMeHere ? 'is-me' : ''}`;
+      const isPendingHere = state.pendingTile && state.pendingTile.floor === viewingFloor && state.pendingTile.x === x && state.pendingTile.y === y;
+
+      cell.className = `tile-cell ${tile ? 'revealed' : ''} ${tile && tile.image ? 'has-art' : ''} ${tile ? getDoorClasses(tile.doors) : ''} ${isMeHere ? 'is-me' : ''} ${isPendingHere ? 'is-pending' : ''}`;
       if (tile && tile.image) {
         cell.style.backgroundImage = `url('${tile.image}')`;
       }
@@ -271,11 +328,17 @@ function renderMap() {
         playersHere
           .map((p) => {
             const ch = getChar(p.characterId);
-            return ch && ch.image ? `<img class="token-player-img ${p.isTraitor ? 'traitor' : ''}" src="${ch.image}" alt="${p.name}" title="${p.name}${p.isTraitor ? '（叛徒）' : ''}" />` : `<span title="${p.name}${p.isTraitor ? '（叛徒）' : ''}">${ch ? ch.avatar : '🙂'}</span>`;
+            return ch && ch.image
+              ? `<img class="token-player-img ${p.isTraitor ? 'traitor' : ''}" src="${ch.image}" alt="${p.name}" title="${p.name}${p.isTraitor ? '（叛徒）' : ''}" />`
+              : `<span title="${p.name}${p.isTraitor ? '（叛徒）' : ''}">${ch ? ch.avatar : '🙂'}</span>`;
           })
           .join('') +
         npcsHere
-          .map((n) => n.image ? `<img class="token-npc-img" src="${n.image}" alt="${n.name}" title="NPC：${n.name}" />` : `<span class="token-npc" title="NPC：${n.name}">${n.avatar}</span>`)
+          .map((n) =>
+            n.image
+              ? `<img class="token-npc-img" src="${n.image}" alt="${n.name}" title="NPC：${n.name}" />`
+              : `<span class="token-npc" title="NPC：${n.name}">${n.avatar}</span>`
+          )
           .join('');
 
       if (tile) {
@@ -286,8 +349,10 @@ function renderMap() {
           </div>
           <div class="tile-tokens">${tokensHtml}</div>
         `;
+      } else if (isPendingHere) {
+        cell.innerHTML = `<div class="tiny" style="color:#f2ca74;text-align:center;font-weight:700">旋轉放置中…</div>`;
       } else {
-        cell.innerHTML = `<div class="tiny muted" style="opacity:0.35">(${x},${y})</div><div class="tile-tokens">${tokensHtml}</div>`;
+        cell.innerHTML = `<div class="tiny muted" style="opacity:0.3">(${x},${y})</div><div class="tile-tokens">${tokensHtml}</div>`;
       }
       grid.appendChild(cell);
     }
@@ -298,7 +363,66 @@ function renderMap() {
   }
 }
 
-// 渲染我的角色資訊與屬性
+// 渲染旋轉對接新房間視窗
+function renderPendingTileModal() {
+  const modal = $('pending-tile-modal');
+  const pt = state.pendingTile;
+  if (!pt) {
+    modal.classList.add('hidden');
+    return;
+  }
+
+  modal.classList.remove('hidden');
+  const me = getMe();
+  const canControl = me && (pt.playerId === me.playerId || me.playerId === state.hostPlayerId);
+  const opener = state.players.find((p) => p.playerId === pt.playerId);
+
+  $('pt-title').textContent = `發現新房間：${pt.icon} ${pt.name}`;
+  const badge = $('pt-badge');
+  if (pt.cardType && CARD_TYPE_LABELS[pt.cardType]) {
+    badge.className = `type-pill ${pt.cardType}`;
+    badge.textContent = CARD_TYPE_LABELS[pt.cardType];
+  } else {
+    badge.className = 'type-pill empty';
+    badge.textContent = '空房間';
+  }
+
+  const imgEl = $('pt-img');
+  if (pt.image) {
+    imgEl.src = pt.image;
+    imgEl.classList.remove('hidden');
+  } else {
+    imgEl.classList.add('hidden');
+  }
+
+  $('pt-icon').textContent = pt.icon || '🚪';
+  const doorBox = $('pt-door-box');
+  doorBox.className = `pt-door-box ${getDoorClasses(pt.doors)} req-${pt.requiredDoor}`;
+
+  $('pt-desc').textContent = pt.description || '';
+
+  const alignMsg = $('pt-align-msg');
+  if (pt.canPlace) {
+    alignMsg.style.color = '#7fe3a8';
+    alignMsg.textContent = `✓ 已對接「${pt.requiredDoorLabel}」的門，可以放置！`;
+  } else {
+    alignMsg.style.color = '#ff9482';
+    alignMsg.textContent = `✗ 需要有一道門朝向「${pt.requiredDoorLabel}」才能對接！`;
+  }
+
+  $('btn-rotate-tile').disabled = !canControl;
+  $('btn-confirm-tile').disabled = !canControl || !pt.canPlace;
+
+  const waitHint = $('pt-wait-hint');
+  if (!canControl) {
+    waitHint.classList.remove('hidden');
+    waitHint.textContent = `等待「${opener ? opener.name : '目前玩家'}」旋轉並放置房間…`;
+  } else {
+    waitHint.classList.add('hidden');
+  }
+}
+
+// 渲染我的角色資訊、能力值、物品欄與自動抽卡紀錄
 function renderMyPanel() {
   const me = getMe();
   if (!me) return;
@@ -321,8 +445,7 @@ function renderMyPanel() {
   const statNames = { speed: '速度', might: '力量', sanity: '理智', knowledge: '知識' };
   $('my-stats').innerHTML = '';
   ['speed', 'might', 'sanity', 'knowledge'].forEach((k) => {
-    const idx = me.statsIndex[k] ?? 3;
-    const st = getCharStats(ch, me.variant); const val = st ? st[k].track[idx] : idx;
+    const val = me.statValues ? me.statValues[k] : (me.statsIndex ? me.statsIndex[k] : 0);
     const row = document.createElement('div');
     row.className = 'stat-row';
     row.innerHTML = `
@@ -340,13 +463,39 @@ function renderMyPanel() {
     $('my-stats').appendChild(row);
   });
 
+  // 物品欄：可點擊檢視所有已拿到的道具 / 預兆 / 事件卡效果
+  const invBox = $('my-items');
+  if (!me.cards || me.cards.length === 0) {
+    invBox.innerHTML = '<span class="muted tiny">目前空空如也</span>';
+  } else {
+    invBox.innerHTML = '';
+    me.cards.forEach((c) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `inv-card-chip ${c.type || 'item'}`;
+      const badgeText = c.typeName || CARD_TYPE_LABELS[c.type] || '卡片';
+      btn.innerHTML = `
+        <span class="inv-chip-type">${badgeText}</span>
+        <span class="inv-chip-name">${c.icon} ${c.name}</span>
+      `;
+      btn.addEventListener('click', () => openCardModal(c, '我的物品欄（點擊關閉）'));
+      invBox.appendChild(btn);
+    });
+  }
+
   if (state.lastCard) {
     const c = state.lastCard;
     $('last-card-box').innerHTML = `
-      <div><strong>[${c.typeName}] ${c.icon} ${c.name}</strong>（${c.playerName}）</div>
-      <div class="muted">${c.text}</div>
-      <div style="margin-top:4px;color:#f6c278">${c.effect}</div>
+      <div class="clickable-card-summary" id="btn-reopen-last-card">
+        <div><strong>[${c.typeName}] ${c.icon} ${c.name}</strong>（${c.playerName}）</div>
+        <div class="muted">${c.text}</div>
+        <div style="margin-top:4px;color:#f6c278">${c.effect}</div>
+      </div>
     `;
+    const reopen = $('btn-reopen-last-card');
+    if (reopen) reopen.addEventListener('click', () => openCardModal(c));
+  } else {
+    $('last-card-box').innerHTML = '<span class="muted">尚未觸發任何卡片</span>';
   }
 
   if (state.lastDice) {
@@ -356,11 +505,6 @@ function renderMyPanel() {
       結果：[${d.results.join(', ')}] ＝ <strong>${d.total} 點</strong>
     `;
   }
-
-  $('my-items').innerHTML =
-    me.cards.length === 0
-      ? '<span class="muted">目前空空如也</span>'
-      : me.cards.map((c) => `<span class="card-tag">${c.icon} ${c.name}</span>`).join('');
 
   // 測試劇本下拉選單
   const sel = $('test-haunt-select');
@@ -374,13 +518,55 @@ function renderMyPanel() {
   }
 }
 
+// 渲染全員即時能力面板
+function renderParty() {
+  const list = $('party-list');
+  if (!list) return;
+  list.innerHTML = '';
+
+  state.players.forEach((p) => {
+    const ch = getChar(p.characterId);
+    const isMe = p.playerId === playerId;
+    const isTurn = p.playerId === state.currentTurnPlayerId;
+    const floorLabel = FLOOR_NAMES[p.floor] || p.floor;
+
+    const card = document.createElement('div');
+    card.className = `party-card ${isMe ? 'is-me' : ''} ${isTurn ? 'is-turn' : ''}`;
+    card.innerHTML = `
+      <div class="party-head">
+        ${ch && ch.image ? `<img class="char-portrait-sm" src="${ch.image}" alt="${p.name}" />` : `<div class="char-avatar">${ch ? ch.avatar : '🙂'}</div>`}
+        <div class="party-meta">
+          <div class="party-name-row">
+            <strong>${p.name}${isMe ? '（你）' : ''}</strong>
+            ${p.isTraitor ? '<span class="mini-badge traitor">叛徒</span>' : ''}
+            ${isTurn ? '<span class="mini-badge turn">行動中</span>' : ''}
+            ${!p.connected ? '<span class="mini-badge offline">離線</span>' : ''}
+          </div>
+          <div class="tiny muted">${ch ? ch.name : '未選角'}（${p.variant || 'A'} 面） · ${floorLabel}(${p.x},${p.y}) · 持有 ${p.cardCount || 0} 張卡</div>
+        </div>
+      </div>
+      ${
+        p.statsHidden
+          ? `<div class="party-stats-hidden">🔒 能力值已隱藏（受劇本或道具效果影響）</div>`
+          : `<div class="party-stats-grid">
+              <div class="pstat"><span>速度</span><strong>${p.statValues ? p.statValues.speed : '-'}</strong></div>
+              <div class="pstat"><span>力量</span><strong>${p.statValues ? p.statValues.might : '-'}</strong></div>
+              <div class="pstat"><span>理智</span><strong>${p.statValues ? p.statValues.sanity : '-'}</strong></div>
+              <div class="pstat"><span>知識</span><strong>${p.statValues ? p.statValues.knowledge : '-'}</strong></div>
+            </div>`
+      }
+    `;
+    list.appendChild(card);
+  });
+}
+
 // 渲染秘密手冊（只顯示自己陣營）
 function renderManual() {
   const box = $('manual-content');
   if (!state.secretManual) {
     box.className = 'manual-box';
     box.innerHTML =
-      '<p class="muted">目前尚未觸發作祟。<br />抽到預兆卡並擲骰失敗後，伺服器會把「叛徒專屬」或「生存者專屬」的秘密手冊單獨傳到這裡。</p>';
+      '<p class="muted">目前尚未觸發作祟。<br />踏入預兆房自動抽卡並擲骰失敗後，伺服器會把「叛徒專屬」或「生存者專屬」的秘密手冊單獨傳到這裡。</p>';
     return;
   }
 
@@ -407,7 +593,6 @@ function renderNpcs() {
     return;
   }
 
-  const floorNames = { upper: '二樓', ground: '一樓', basement: '地下室' };
   list.innerHTML = '';
   state.npcs.forEach((npc) => {
     const el = document.createElement('div');
@@ -419,7 +604,7 @@ function renderNpcs() {
           <strong>${npc.avatar} ${npc.name}</strong>
           <span class="tiny muted">${npc.owner === 'traitor' ? '叛徒操控' : '系統/中立'}</span>
         </div>
-        <div class="tiny muted">位置：${floorNames[npc.floor] || npc.floor} (${npc.x},${npc.y}) ｜ 狀態：${npc.hp}/${npc.maxHp} ｜ 力量：${npc.power}</div>
+        <div class="tiny muted">位置：${FLOOR_NAMES[npc.floor] || npc.floor} (${npc.x},${npc.y}) ｜ 狀態：${npc.hp}/${npc.maxHp} ｜ 力量：${npc.power}</div>
         <div class="tiny" style="margin-top:4px">${npc.description}</div>
         ${npc.lastQuote ? `<div class="tiny" style="margin-top:4px;color:#f2ca74">💬 ${npc.lastQuote}</div>` : ''}
         <div class="npc-actions">
@@ -462,7 +647,6 @@ function renderLogs() {
   feed.innerHTML = combined.map((item) => `<div class="log-item ${item.cls}">${item.html}</div>`).join('');
 }
 
-
 function renderCurrentRoom() {
   const me = getMe();
   const box = $('current-room-card');
@@ -470,9 +654,7 @@ function renderCurrentRoom() {
   const tile = state.tiles.find((t) => t.floor === me.floor && t.x === me.x && t.y === me.y);
   const badge = $('moves-left-badge');
   const rollBtn = $('btn-roll-move');
-  const ch = getChar(me.characterId);
-  const st = getCharStats(ch, me.variant);
-  const speedVal = st ? st.speed.track[me.statsIndex.speed ?? 3] : 3;
+  const speedVal = me.statValues ? me.statValues.speed : 3;
 
   if (me.movesLeft === null || me.movesLeft === undefined) {
     rollBtn.disabled = false;
@@ -492,6 +674,12 @@ function renderCurrentRoom() {
   const typeLabel = { event: '事件房', item: '道具房', omen: '預兆房' };
   const sp = tile.special;
   const alreadyUsed = sp && sp.oncePerPlayer && (me.usedSpecials || []).includes(tile.id);
+  const doorLabels = tile.doors
+    ? ['N', 'E', 'S', 'W']
+        .filter((d) => tile.doors[d])
+        .map((d) => ({ N: '北', E: '東', S: '南', W: '西' }[d]))
+        .join(' / ')
+    : '四面';
 
   box.innerHTML = `
     ${tile.image ? `<img class="room-preview-img" src="${tile.image}" alt="${tile.name}" />` : ''}
@@ -500,22 +688,31 @@ function renderCurrentRoom() {
         <strong>${tile.icon} ${tile.name}</strong>
         <span class="tiny muted">${tile.cardType ? `${typeLabel[tile.cardType]}（${tile.triggered ? '已觸發・可通行' : '未觸發・會停下'}）` : tile.connectsTo ? '樓層通道' : '空房間・可通行'}</span>
       </div>
+      <div class="tiny" style="color:#f2ca74;margin-top:2px">🚪 門的方向：${doorLabels}</div>
       <div class="tiny muted" style="margin-top:3px;line-height:1.45">${tile.description || ''}</div>
-      ${tile.connectsTo ? `
+      ${
+        tile.connectsTo
+          ? `
         <div class="room-special-row">
           <button id="btn-use-connector" class="btn btn-xs btn-primary">
             🚪 ${tile.connectsTo.label}（消耗 1 步）
           </button>
         </div>
-      ` : ''}
-      ${sp ? `
+      `
+          : ''
+      }
+      ${
+        sp
+          ? `
         <div class="room-special-row">
           <button id="btn-room-special" class="btn btn-xs btn-secondary" ${alreadyUsed ? 'disabled' : ''}>
             ✨ ${alreadyUsed ? '已使用過：' : ''}${sp.label}
           </button>
           <span class="tiny muted">${sp.description}</span>
         </div>
-      ` : ''}
+      `
+          : ''
+      }
     </div>
   `;
 
@@ -565,7 +762,9 @@ function renderGame() {
   renderFloorTabs();
   renderMap();
   renderCurrentRoom();
+  renderPendingTileModal();
   renderMyPanel();
+  renderParty();
   renderManual();
   renderNpcs();
   renderLogs();
@@ -574,13 +773,27 @@ function renderGame() {
 socket.on('room:state', (nextState) => {
   const firstEnterGame = state && state.phase === 'lobby' && nextState.phase === 'explore';
   state = nextState;
+
   if (firstEnterGame) {
     const me = getMe();
     if (me) viewingFloor = me.floor;
+    lastShownCardUid = null;
+    initializedCardUid = true;
+  } else if (!initializedCardUid) {
+    lastShownCardUid = state.lastCard ? state.lastCard.uid : null;
+    initializedCardUid = true;
   }
+
   if (state.phase === 'lobby') {
+    $('pending-tile-modal').classList.add('hidden');
+    closeCardModal();
     renderLobby();
   } else {
     renderGame();
+    // 自動彈出剛觸發的新卡片效果
+    if (state.lastCard && state.lastCard.uid && state.lastCard.uid !== lastShownCardUid) {
+      lastShownCardUid = state.lastCard.uid;
+      openCardModal(state.lastCard, `自動觸發 · ${state.lastCard.playerName}`);
+    }
   }
 });

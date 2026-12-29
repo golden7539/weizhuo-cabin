@@ -16,13 +16,33 @@ const io = new Server(server);
 const PORT = process.env.PORT || 3000;
 
 app.use(express.static(path.join(__dirname, 'public')));
+app.get('/health', (_req, res) => res.json({ ok: true, game: 'weizhuo-cabin' }));
 
-app.get('/health', (_req, res) => {
-  res.json({ ok: true, game: 'weizhuo-cabin' });
-});
-
-// 記憶體房間資料（可支援多個房間同時遊玩）
 const rooms = new Map();
+
+const DIRS = {
+  N: { dx: 0, dy: -1, opp: 'S', label: '北（上）' },
+  E: { dx: 1, dy: 0, opp: 'W', label: '東（右）' },
+  S: { dx: 0, dy: 1, opp: 'N', label: '南（下）' },
+  W: { dx: -1, dy: 0, opp: 'E', label: '西（左）' }
+};
+
+function dirFromDelta(dx, dy) {
+  if (dx === 0 && dy === -1) return 'N';
+  if (dx === 1 && dy === 0) return 'E';
+  if (dx === 0 && dy === 1) return 'S';
+  if (dx === -1 && dy === 0) return 'W';
+  return null;
+}
+
+function rotateDoorsCW(doors, steps = 1) {
+  let d = { N: Boolean(doors.N), E: Boolean(doors.E), S: Boolean(doors.S), W: Boolean(doors.W) };
+  const s = ((Number(steps) || 0) % 4 + 4) % 4;
+  for (let i = 0; i < s; i++) {
+    d = { N: d.W, E: d.N, S: d.E, W: d.S };
+  }
+  return d;
+}
 
 function shuffle(arr) {
   const copy = [...arr];
@@ -32,7 +52,6 @@ function shuffle(arr) {
   }
   return copy;
 }
-
 
 function getCharStats(ch, variant = 'A') {
   if (ch && ch.variants) {
@@ -47,20 +66,16 @@ function generateRoomCode() {
   let code = '';
   do {
     code = '';
-    for (let i = 0; i < 5; i++) {
-      code += chars[Math.floor(Math.random() * chars.length)];
-    }
+    for (let i = 0; i < 5; i++) code += chars[Math.floor(Math.random() * chars.length)];
   } while (rooms.has(code));
   return code;
 }
 
 function rollBetrayalDice(count) {
   const n = Math.max(1, Math.min(8, Number(count) || 1));
-  const faces = [0, 0, 1, 1, 2, 2]; // 經典山中小屋骰子：0/0/1/1/2/2
+  const faces = [0, 0, 1, 1, 2, 2];
   const results = [];
-  for (let i = 0; i < n; i++) {
-    results.push(faces[Math.floor(Math.random() * faces.length)]);
-  }
+  for (let i = 0; i < n; i++) results.push(faces[Math.floor(Math.random() * faces.length)]);
   const total = results.reduce((sum, v) => sum + v, 0);
   return { count: n, results, total };
 }
@@ -79,7 +94,7 @@ function createInitialRoom(hostPlayerId, hostName, socketId) {
   const code = generateRoomCode();
   const room = {
     code,
-    phase: 'lobby', // lobby | explore | haunt | ended
+    phase: 'lobby',
     hostPlayerId,
     createdAt: Date.now(),
     players: [
@@ -94,27 +109,25 @@ function createInitialRoom(hostPlayerId, hostName, socketId) {
         x: 0,
         y: 0,
         statsIndex: { speed: 3, might: 3, sanity: 3, knowledge: 3 },
-        cards: [],
+        cards: [], // 保存所有已獲得的道具/預兆/事件卡（含完整效果）
         movesLeft: null,
         usedSpecials: [],
+        hideStats: false, // 若劇本或道具有隱藏能力需求可設為 true
         alive: true
       }
     ],
     turnOrder: [],
     turnIndex: 0,
     round: 1,
-    tiles: [], // 已揭露的房間
+    tiles: [],
     roomDeck: [],
-    decks: {
-      event: [],
-      item: [],
-      omen: []
-    },
+    pendingTile: null, // 新開房間等待玩家旋轉對接門 { playerId, floor, x, y, requiredDoor, tile, rotation }
+    decks: { event: [], item: [], omen: [] },
     omenCount: 0,
     lastDice: null,
     lastCard: null,
-    haunt: null, // { id, title, triggerText, traitorPlayerId, startedAt, progress }
-    npcs: [], // 場上次要人物（作祟開始時自動召喚）
+    haunt: null,
+    npcs: [],
     logs: [],
     chat: []
   };
@@ -131,8 +144,13 @@ function initGameState(room) {
   room.lastCard = null;
   room.haunt = null;
   room.npcs = [];
+  room.pendingTile = null;
 
-  room.tiles = STARTING_ROOMS.map((t) => ({ ...t }));
+  room.tiles = STARTING_ROOMS.map((t) => ({
+    ...t,
+    doors: t.doors ? { ...t.doors } : { N: true, E: true, S: true, W: true },
+    connectsTo: t.connectsTo ? { ...t.connectsTo } : null
+  }));
   room.roomDeck = shuffle(ROOM_DECK);
   room.decks = {
     event: shuffle(CARDS.event),
@@ -150,6 +168,7 @@ function initGameState(room) {
     p.cards = [];
     p.movesLeft = null;
     p.usedSpecials = [];
+    p.hideStats = false;
     const stats = getCharStats(ch, p.variant);
     p.statsIndex = {
       speed: stats.speed.start,
@@ -161,11 +180,9 @@ function initGameState(room) {
 
   room.turnOrder = shuffle(room.players.map((p) => p.playerId));
   room.turnIndex = 0;
-  addLog(room, `遊戲開始！大家一起踏進了廢棄桌遊店「圍桌小屋」。`, 'system');
+  addLog(room, `遊戲開始！大家從【🚪 入口門口】踏進了廢棄桌遊店「圍桌小屋」。`, 'system');
   const firstPlayer = room.players.find((p) => p.playerId === room.turnOrder[0]);
-  if (firstPlayer) {
-    addLog(room, `輪到「${firstPlayer.name}」的回合。`, 'turn');
-  }
+  if (firstPlayer) addLog(room, `輪到「${firstPlayer.name}」的回合（請先擲移動骰）。`, 'turn');
 }
 
 function triggerHaunt(room, triggeringPlayer, forcedHauntId = null) {
@@ -185,7 +202,6 @@ function triggerHaunt(room, triggeringPlayer, forcedHauntId = null) {
     startedAt: Date.now()
   };
 
-  // 召喚該劇本專屬的次要人物（NPC）
   room.npcs = hauntDef.secondaryNpcs.map((entry, idx) => {
     const def = NPC_DEFS[entry.npcId];
     return {
@@ -211,18 +227,13 @@ function triggerHaunt(room, triggeringPlayer, forcedHauntId = null) {
   addLog(room, `🚨 作祟觸發！《${hauntDef.title}》開始了！`, 'haunt');
   addLog(room, hauntDef.triggerText, 'haunt');
   addLog(room, `秘密手冊已分別私訊給「叛徒」與「生存者」，請點開「秘密手冊」分頁查看！`, 'system');
-  if (room.npcs.length > 0) {
-    addLog(room, `次要人物登場：${room.npcs.map((n) => `${n.avatar}${n.name}`).join('、')}`, 'npc');
-  }
+  if (room.npcs.length > 0) addLog(room, `次要人物登場：${room.npcs.map((n) => `${n.avatar}${n.name}`).join('、')}`, 'npc');
 }
 
 function drawCard(room, type) {
   const deck = room.decks[type];
   if (!deck) return null;
-  if (deck.length === 0) {
-    // 牌庫抽完後自動重洗
-    room.decks[type] = shuffle(CARDS[type]);
-  }
+  if (deck.length === 0) room.decks[type] = shuffle(CARDS[type]);
   return room.decks[type].pop();
 }
 
@@ -249,155 +260,6 @@ function pickWeightedRoomIndex(deck, floor) {
   return candidates[candidates.length - 1].idx;
 }
 
-function revealRoomTile(room, floor, x, y) {
-  const existing = findTile(room, floor, x, y);
-  if (existing) return { tile: existing, isNew: false };
-
-  const deckIdx = pickWeightedRoomIndex(room.roomDeck, floor);
-  if (deckIdx === -1) {
-    // 該樓層牌抽完時的通用空房間（不會強制中斷移動）
-    const fallback = {
-      id: `extra_${floor}_${x}_${y}`,
-      image: null,
-      name: floor === 'upper' ? '空蕩包廂' : floor === 'basement' ? '角落儲藏區' : '閒置桌區',
-      floor,
-      x,
-      y,
-      icon: '🏚️',
-      cardType: null,
-      triggered: true,
-      description: '積滿灰塵的空房間，可以直接繼續通行。',
-      isStairs: false,
-      special: null,
-      connectsTo: null
-    };
-    room.tiles.push(fallback);
-    return { tile: fallback, isNew: true };
-  }
-
-  const [drawn] = room.roomDeck.splice(deckIdx, 1);
-  const newTile = {
-    id: drawn.id,
-    image: drawn.image || null,
-    name: drawn.name,
-    floor,
-    x,
-    y,
-    icon: drawn.icon,
-    cardType: drawn.cardType,
-    triggered: drawn.cardType === null,
-    description: drawn.description,
-    isStairs: Boolean(drawn.isStairs),
-    special: drawn.special || null,
-    connectsTo: drawn.connectsTo ? { ...drawn.connectsTo } : null
-  };
-  room.tiles.push(newTile);
-
-  // 若開出了「老舊貨梯」，讓地下室倉儲口也能雙向搭貨梯回這一格！
-  if (newTile.id === 'r_elevator') {
-    const base = findTile(room, 'basement', 0, 0);
-    if (base) {
-      base.connectsTo = {
-        floor: newTile.floor,
-        x: newTile.x,
-        y: newTile.y,
-        label: '搭貨梯回樓上'
-      };
-    }
-    addLog(room, `🎉 發現了【🛗 老舊貨梯】！現在可以雙向直達地下室倉儲口了！`, 'system');
-  }
-  if (newTile.id === 'r_collapsed_floor') {
-    addLog(room, `⚠️ 發現了【🕳️ 塌陷的木地板】！現在可以從這裡滑進地下室倉儲口！`, 'system');
-  }
-
-  return { tile: newTile, isNew: true };
-}
-
-/**
- * 關鍵保密函式：
- * 依照每個玩家自己的身分組裝專屬狀態快照，
- * 叛徒只會拿到 traitorGuide，生存者只會拿到 survivorGuide。
- */
-function buildStateForPlayer(room, playerId) {
-  const isHaunt = room.phase === 'haunt' || room.phase === 'ended';
-  const hauntDef = isHaunt && room.haunt ? HAUNTS.find((h) => h.id === room.haunt.id) : null;
-  const isTraitor = Boolean(isHaunt && room.haunt && room.haunt.traitorPlayerId === playerId);
-
-  let secretManual = null;
-  if (hauntDef) {
-    secretManual = {
-      hauntId: hauntDef.id,
-      title: hauntDef.title,
-      triggerText: hauntDef.triggerText,
-      isTraitor,
-      guide: isTraitor ? hauntDef.traitorGuide : hauntDef.survivorGuide
-    };
-  }
-
-  return {
-    code: room.code,
-    phase: room.phase,
-    hostPlayerId: room.hostPlayerId,
-    round: room.round,
-    turnOrder: room.turnOrder,
-    currentTurnPlayerId: room.turnOrder[room.turnIndex] || null,
-    omenCount: room.omenCount,
-    remainingRoomsCount: room.roomDeck.length,
-    players: room.players.map((p) => ({
-      playerId: p.playerId,
-      name: p.name,
-      characterId: p.characterId,
-      variant: p.variant || 'A',
-      connected: p.connected,
-      floor: p.floor,
-      x: p.x,
-      y: p.y,
-      statsIndex: p.statsIndex,
-      cards: p.cards,
-      movesLeft: p.movesLeft,
-      usedSpecials: p.usedSpecials || [],
-      alive: p.alive,
-      // 作祟階段公開誰是叛徒（符合原版山中小屋作祟揭露規則；若要改成隱藏叛徒也可在這裡遮罩）
-      isTraitor: isHaunt && room.haunt ? room.haunt.traitorPlayerId === p.playerId : false
-    })),
-    tiles: room.tiles,
-    npcs: room.npcs,
-    lastDice: room.lastDice,
-    lastCard: room.lastCard,
-    hauntSummary: room.haunt
-      ? {
-          id: room.haunt.id,
-          title: room.haunt.title,
-          triggerText: room.haunt.triggerText
-        }
-      : null,
-    secretManual,
-    logs: room.logs.slice(0, 30),
-    chat: room.chat.slice(-40),
-    meta: {
-      characters: CHARACTERS,
-      hauntOptions: HAUNTS.map((h) => ({ id: h.id, title: h.title, linkedCharacterId: h.linkedCharacterId }))
-    }
-  };
-}
-
-function broadcastRoom(room) {
-  for (const p of room.players) {
-    if (p.socketId) {
-      io.to(p.socketId).emit('room:state', buildStateForPlayer(room, p.playerId));
-    }
-  }
-}
-
-function findPlayerContext(socketId) {
-  for (const room of rooms.values()) {
-    const player = room.players.find((p) => p.socketId === socketId);
-    if (player) return { room, player };
-  }
-  return null;
-}
-
-
 function adjustPlayerStat(room, player, stat, delta, reasonText) {
   const next = Math.max(0, Math.min(7, (player.statsIndex[stat] ?? 3) + delta));
   player.statsIndex[stat] = next;
@@ -408,30 +270,30 @@ function adjustPlayerStat(room, player, stat, delta, reasonText) {
   addLog(room, `${reasonText ? reasonText + '：' : ''}「${player.name}」的${labels[stat]}變為 ${val}。`, 'stat');
 }
 
-function performCardDraw(room, player, type, autoTriggered = false) {
+function performCardDraw(room, player, type) {
   if (!['event', 'item', 'omen'].includes(type)) return null;
   const card = drawCard(room, type);
   if (!card) return null;
   const typeNames = { event: '事件', item: '道具', omen: '預兆' };
 
-  room.lastCard = {
-    playerName: player.name,
+  const cardRecord = {
+    uid: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    id: card.id,
+    name: card.name,
+    icon: card.icon,
     type,
     typeName: typeNames[type],
-    autoTriggered,
-    ...card,
+    text: card.text,
+    effect: card.effect,
+    playerName: player.name,
     time: Date.now()
   };
 
-  if (type === 'item' || type === 'omen') {
-    player.cards.push({ id: card.id, name: card.name, icon: card.icon, type });
-  }
+  room.lastCard = cardRecord;
+  // 所有獲得的道具卡、預兆卡、事件卡都收進玩家物品欄供隨時點擊檢視效果！
+  player.cards.push(cardRecord);
 
-  addLog(
-    room,
-    `🃏${autoTriggered ? '（自動抽牌）' : ''}「${player.name}」抽到了${typeNames[type]}卡【${card.icon} ${card.name}】`,
-    type
-  );
+  addLog(room, `🃏（自動觸發）「${player.name}」抽到了${typeNames[type]}卡【${card.icon} ${card.name}】！`, type);
 
   if (type === 'omen' && room.phase === 'explore') {
     room.omenCount += 1;
@@ -453,21 +315,159 @@ function performCardDraw(room, player, type, autoTriggered = false) {
       addLog(room, `暫時平安無事…但氣氛越來越詭異了。`, 'info');
     }
   }
-  return card;
+  return cardRecord;
+}
+
+function finalizeEnterTile(room, player, tile, isNew) {
+  player.floor = tile.floor;
+  player.x = tile.x;
+  player.y = tile.y;
+  player.movesLeft = Math.max(0, (player.movesLeft || 1) - 1);
+
+  if (isNew && tile.id === 'r_elevator') {
+    const base = findTile(room, 'basement', 0, 0);
+    if (base) {
+      base.connectsTo = { floor: tile.floor, x: tile.x, y: tile.y, label: '搭貨梯回樓上' };
+    }
+    addLog(room, `🎉 發現了【🛗 老舊貨梯】！現在可以雙向直達地下室倉儲口了！`, 'system');
+  }
+  if (isNew && tile.id === 'r_collapsed_floor') {
+    addLog(room, `⚠️ 發現了【🕳️ 塌陷的木地板】！現在可以從這裡滑進地下室倉儲口！`, 'system');
+  }
+
+  const shouldTrigger = Boolean(tile.cardType && ['event', 'item', 'omen'].includes(tile.cardType) && !tile.triggered);
+  if (shouldTrigger) {
+    tile.triggered = true;
+    player.movesLeft = 0;
+    addLog(room, `「${player.name}」${isNew ? '開門進入' : '進入'}【${tile.icon} ${tile.name}】，自動觸發抽牌並停下腳步！`, 'move');
+    performCardDraw(room, player, tile.cardType);
+  } else if (isNew) {
+    addLog(room, `「${player.name}」開門進入空房間【${tile.icon} ${tile.name}】（可繼續移動，剩餘 ${player.movesLeft} 步）。`, 'move');
+  } else {
+    addLog(room, `「${player.name}」經過【${tile.icon} ${tile.name}】（可繼續移動，剩餘 ${player.movesLeft} 步）。`, 'move');
+  }
+}
+
+function getPublicStatValues(p) {
+  const ch = CHARACTERS.find((c) => c.id === p.characterId);
+  const st = getCharStats(ch, p.variant);
+  if (!st) return { speed: 0, might: 0, sanity: 0, knowledge: 0 };
+  return {
+    speed: st.speed.track[p.statsIndex.speed ?? 3],
+    might: st.might.track[p.statsIndex.might ?? 3],
+    sanity: st.sanity.track[p.statsIndex.sanity ?? 3],
+    knowledge: st.knowledge.track[p.statsIndex.knowledge ?? 3]
+  };
+}
+
+function buildStateForPlayer(room, playerId) {
+  const isHaunt = room.phase === 'haunt' || room.phase === 'ended';
+  const hauntDef = isHaunt && room.haunt ? HAUNTS.find((h) => h.id === room.haunt.id) : null;
+  const isTraitor = Boolean(isHaunt && room.haunt && room.haunt.traitorPlayerId === playerId);
+
+  let secretManual = null;
+  if (hauntDef) {
+    secretManual = {
+      hauntId: hauntDef.id,
+      title: hauntDef.title,
+      triggerText: hauntDef.triggerText,
+      isTraitor,
+      guide: isTraitor ? hauntDef.traitorGuide : hauntDef.survivorGuide
+    };
+  }
+
+  let pendingTileView = null;
+  if (room.pendingTile) {
+    const pt = room.pendingTile;
+    pendingTileView = {
+      playerId: pt.playerId,
+      floor: pt.floor,
+      x: pt.x,
+      y: pt.y,
+      requiredDoor: pt.requiredDoor,
+      requiredDoorLabel: DIRS[pt.requiredDoor].label,
+      rotation: pt.rotation,
+      doors: rotateDoorsCW(pt.baseDoors, pt.rotation),
+      canPlace: Boolean(rotateDoorsCW(pt.baseDoors, pt.rotation)[pt.requiredDoor]),
+      name: pt.tile.name,
+      icon: pt.tile.icon,
+      image: pt.tile.image,
+      cardType: pt.tile.cardType,
+      description: pt.tile.description
+    };
+  }
+
+  return {
+    code: room.code,
+    phase: room.phase,
+    hostPlayerId: room.hostPlayerId,
+    round: room.round,
+    turnOrder: room.turnOrder,
+    currentTurnPlayerId: room.turnOrder[room.turnIndex] || null,
+    omenCount: room.omenCount,
+    remainingRoomsCount: room.roomDeck.length,
+    pendingTile: pendingTileView,
+    players: room.players.map((p) => {
+      const isMe = p.playerId === playerId;
+      const statsHidden = Boolean(p.hideStats && !isMe);
+      return {
+        playerId: p.playerId,
+        name: p.name,
+        characterId: p.characterId,
+        variant: p.variant || 'A',
+        connected: p.connected,
+        floor: p.floor,
+        x: p.x,
+        y: p.y,
+        statsIndex: statsHidden ? null : p.statsIndex,
+        statValues: statsHidden ? null : getPublicStatValues(p),
+        statsHidden,
+        cards: isMe ? p.cards : p.cards.map((c) => ({ uid: c.uid, type: c.type, name: c.name, icon: c.icon })),
+        cardCount: p.cards.length,
+        movesLeft: p.movesLeft,
+        usedSpecials: p.usedSpecials || [],
+        alive: p.alive,
+        isTraitor: isHaunt && room.haunt ? room.haunt.traitorPlayerId === p.playerId : false
+      };
+    }),
+    tiles: room.tiles,
+    npcs: room.npcs,
+    lastDice: room.lastDice,
+    lastCard: room.lastCard,
+    hauntSummary: room.haunt ? { id: room.haunt.id, title: room.haunt.title, triggerText: room.haunt.triggerText } : null,
+    secretManual,
+    logs: room.logs.slice(0, 30),
+    chat: room.chat.slice(-40),
+    meta: {
+      characters: CHARACTERS,
+      hauntOptions: HAUNTS.map((h) => ({ id: h.id, title: h.title, linkedCharacterId: h.linkedCharacterId }))
+    }
+  };
+}
+
+function broadcastRoom(room) {
+  for (const p of room.players) {
+    if (p.socketId) io.to(p.socketId).emit('room:state', buildStateForPlayer(room, p.playerId));
+  }
+}
+
+function findPlayerContext(socketId) {
+  for (const room of rooms.values()) {
+    const player = room.players.find((p) => p.socketId === socketId);
+    if (player) return { room, player };
+  }
+  return null;
 }
 
 io.on('connection', (socket) => {
-  // 1. 建立房間
   socket.on('room:create', ({ playerId, name }, cb) => {
     const safeName = String(name || '').trim().slice(0, 20) || '房主';
-    const pid = String(playerId || socket.id);
-    const room = createInitialRoom(pid, safeName, socket.id);
+    const room = createInitialRoom(String(playerId || socket.id), safeName, socket.id);
     socket.join(room.code);
     if (cb) cb({ ok: true, code: room.code });
     broadcastRoom(room);
   });
 
-  // 2. 加入 / 斷線重連房間
   socket.on('room:join', ({ code, playerId, name }, cb) => {
     const roomCode = String(code || '').trim().toUpperCase();
     const room = rooms.get(roomCode);
@@ -475,13 +475,11 @@ io.on('connection', (socket) => {
       if (cb) cb({ ok: false, error: `找不到房間「${roomCode}」，請確認房號是否正確。` });
       return;
     }
-
     const pid = String(playerId || socket.id);
     const safeName = String(name || '').trim().slice(0, 20) || '旅人';
     let player = room.players.find((p) => p.playerId === pid);
 
     if (player) {
-      // 重連
       player.socketId = socket.id;
       player.connected = true;
       if (safeName) player.name = safeName;
@@ -509,27 +507,23 @@ io.on('connection', (socket) => {
         cards: [],
         movesLeft: null,
         usedSpecials: [],
+        hideStats: false,
         alive: true
       };
       room.players.push(player);
       addLog(room, `「${safeName}」加入了房間！`, 'system');
     }
-
     socket.join(room.code);
     if (cb) cb({ ok: true, code: room.code });
     broadcastRoom(room);
   });
 
-  // 3. 選擇角色（不重複）
   socket.on('lobby:selectCharacter', ({ characterId, variant }) => {
     const ctx = findPlayerContext(socket.id);
     if (!ctx || ctx.room.phase !== 'lobby') return;
     const { room, player } = ctx;
-    const exists = CHARACTERS.some((c) => c.id === characterId);
-    if (!exists) return;
-    const taken = room.players.some((p) => p.playerId !== player.playerId && p.characterId === characterId);
-    if (taken) return;
-
+    if (!CHARACTERS.some((c) => c.id === characterId)) return;
+    if (room.players.some((p) => p.playerId !== player.playerId && p.characterId === characterId)) return;
     const chosenVariant = variant === 'B' ? 'B' : 'A';
     player.characterId = characterId;
     player.variant = chosenVariant;
@@ -538,7 +532,6 @@ io.on('connection', (socket) => {
     broadcastRoom(room);
   });
 
-  // 4. 房主開始遊戲
   socket.on('game:start', (_, cb) => {
     const ctx = findPlayerContext(socket.id);
     if (!ctx) return;
@@ -547,11 +540,6 @@ io.on('connection', (socket) => {
       if (cb) cb({ ok: false, error: '只有房主可以開始遊戲。' });
       return;
     }
-    if (room.players.length < 1) {
-      if (cb) cb({ ok: false, error: '至少需要 1 位玩家。' });
-      return;
-    }
-    // 未選角者自動補上剩餘角色
     for (const p of room.players) {
       if (!p.characterId) {
         const free = CHARACTERS.find((c) => !room.players.some((x) => x.characterId === c.id));
@@ -563,11 +551,14 @@ io.on('connection', (socket) => {
     broadcastRoom(room);
   });
 
-  // 4.5 擲移動骰（顆數＝目前速度值，最少可走 1 步）
   socket.on('game:rollMove', (_, cb) => {
     const ctx = findPlayerContext(socket.id);
     if (!ctx || (ctx.room.phase !== 'explore' && ctx.room.phase !== 'haunt')) return;
     const { room, player } = ctx;
+    if (room.pendingTile) {
+      if (cb) cb({ ok: false, error: '請先完成新房間的旋轉對接！' });
+      return;
+    }
     if (player.movesLeft !== null) {
       if (cb) cb({ ok: false, error: '本回合已經擲過移動骰囉！' });
       return;
@@ -578,33 +569,33 @@ io.on('connection', (socket) => {
     const res = rollBetrayalDice(Math.max(1, speedVal));
     const steps = Math.max(1, res.total);
     player.movesLeft = steps;
-    room.lastDice = {
-      playerName: player.name,
-      reason: `移動骰（速度 ${speedVal} 顆 → ${steps} 步）`,
-      ...res,
-      time: Date.now()
-    };
-    addLog(room, `🥾「${player.name}」擲移動骰 [${res.results.join(', ')}] ＝ ${res.total} → 本回合可移動 ${steps} 步！`, 'dice');
+    room.lastDice = { playerName: player.name, reason: `移動骰（速度 ${speedVal} 顆 → ${steps} 步）`, ...res, time: Date.now() };
+    addLog(room, `🥾「${player.name}」擲移動骰 [${res.results.join(', ')}] ＝ ${res.total} → 可移動 ${steps} 步！`, 'dice');
     if (cb) cb({ ok: true, steps });
     broadcastRoom(room);
   });
 
-  // 5. 移動或探索新房間（空房間/已觸發房間可繼續走；未觸發的事件/道具/預兆房會自動抽牌並立刻停下！）
   socket.on('game:move', ({ dx, dy, useConnector }, cb) => {
     const ctx = findPlayerContext(socket.id);
     if (!ctx || (ctx.room.phase !== 'explore' && ctx.room.phase !== 'haunt')) return;
     const { room, player } = ctx;
 
+    if (room.pendingTile) {
+      if (cb) cb({ ok: false, error: '請先旋轉並放置剛剛打開的新房間！' });
+      return;
+    }
     if (player.movesLeft === null || player.movesLeft <= 0) {
       if (cb) cb({ ok: false, error: player.movesLeft === null ? '請先點「擲移動骰」決定本回合步數！' : '本回合移動步數已用完，請結束回合。' });
       return;
     }
 
-    // 透過目前所在房間的樓梯 / 貨梯 / 破洞切換樓層
+    const curTile = findTile(room, player.floor, player.x, player.y);
+    if (!curTile) return;
+
+    // 樓梯 / 貨梯 / 破洞通道
     if (useConnector) {
-      const curTile = findTile(room, player.floor, player.x, player.y);
-      if (!curTile || !curTile.connectsTo) {
-        if (cb) cb({ ok: false, error: '目前這間房間沒有通往其他樓層的通道。' });
+      if (!curTile.connectsTo) {
+        if (cb) cb({ ok: false, error: '這間房間沒有通往其他樓層的通道。' });
         return;
       }
       const dst = curTile.connectsTo;
@@ -613,58 +604,138 @@ io.on('connection', (socket) => {
       player.y = dst.y;
       player.movesLeft -= 1;
       const dstTile = findTile(room, dst.floor, dst.x, dst.y);
-      addLog(
-        room,
-        `「${player.name}」透過【${curTile.icon} ${curTile.name}】前往了【${dstTile ? dstTile.icon + ' ' + dstTile.name : dst.floor}】（剩餘 ${player.movesLeft} 步）。`,
-        'move'
-      );
+      addLog(room, `「${player.name}」透過【${curTile.icon} ${curTile.name}】前往【${dstTile ? dstTile.icon + ' ' + dstTile.name : dst.floor}】（剩餘 ${player.movesLeft} 步）。`, 'move');
       if (cb) cb({ ok: true, floor: dst.floor });
       broadcastRoom(room);
       return;
     }
 
-    const stepX = Math.max(-1, Math.min(1, Number(dx) || 0));
-    const stepY = Math.max(-1, Math.min(1, Number(dy) || 0));
-    if (Math.abs(stepX) + Math.abs(stepY) !== 1) return;
+    const dir = dirFromDelta(Number(dx), Number(dy));
+    if (!dir) return;
 
-    const nx = Math.max(-3, Math.min(3, player.x + stepX));
-    const ny = Math.max(-3, Math.min(3, player.y + stepY));
-    if (nx === player.x && ny === player.y) return;
-
-    player.x = nx;
-    player.y = ny;
-    player.movesLeft -= 1;
-
-    const { tile, isNew } = revealRoomTile(room, player.floor, nx, ny);
-    const shouldTrigger = Boolean(tile.cardType && ['event', 'item', 'omen'].includes(tile.cardType) && !tile.triggered);
-
-    if (shouldTrigger) {
-      tile.triggered = true;
-      player.movesLeft = 0; // ★ 遇到未觸發的事件/道具/預兆房立刻停下腳步！
-      addLog(
-        room,
-        `「${player.name}」${isNew ? '發現並進入' : '進入'}了【${tile.icon} ${tile.name}】，自動觸發抽牌並停下腳步！`,
-        'move'
-      );
-      performCardDraw(room, player, tile.cardType, true);
-    } else if (isNew) {
-      addLog(
-        room,
-        `「${player.name}」推開門，發現了空房間【${tile.icon} ${tile.name}】（可繼續移動，剩餘 ${player.movesLeft} 步）。`,
-        'move'
-      );
-    } else {
-      addLog(
-        room,
-        `「${player.name}」經過【${tile.icon} ${tile.name}】（可繼續移動，剩餘 ${player.movesLeft} 步）。`,
-        'move'
-      );
+    // ★ 4 面牆 / 門檢查：目前房間該方向必須有門！
+    if (!curTile.doors || !curTile.doors[dir]) {
+      if (cb) cb({ ok: false, error: `那面是牆壁，沒有門可以往${DIRS[dir].label}走！` });
+      return;
     }
+
+    const nx = player.x + DIRS[dir].dx;
+    const ny = player.y + DIRS[dir].dy;
+    if (nx < -3 || nx > 3 || ny < -3 || ny > 3) {
+      if (cb) cb({ ok: false, error: '已達樓層邊界，無法再往外擴張。' });
+      return;
+    }
+
+    const existing = findTile(room, player.floor, nx, ny);
+    const requiredDoor = DIRS[dir].opp;
+
+    if (existing) {
+      // ★ 目標房間已有板塊時，也必須雙方有門對接才能通行！
+      if (!existing.doors || !existing.doors[requiredDoor]) {
+        if (cb) cb({ ok: false, error: `對面房間【${existing.name}】的這面是實牆，沒有門可以互通！` });
+        return;
+      }
+      finalizeEnterTile(room, player, existing, false);
+      if (cb) cb({ ok: true });
+      broadcastRoom(room);
+      return;
+    }
+
+    // 開啟新房間 → 進入「旋轉對接」狀態，由玩家自行選擇怎麼旋轉！
+    const deckIdx = pickWeightedRoomIndex(room.roomDeck, player.floor);
+    let drawn;
+    if (deckIdx === -1) {
+      drawn = {
+        id: `extra_${player.floor}_${nx}_${ny}`,
+        image: null,
+        name: player.floor === 'upper' ? '空蕩包廂' : player.floor === 'basement' ? '角落儲藏區' : '閒置桌區',
+        icon: '🏚️',
+        doors: { N: true, E: true, S: true, W: true },
+        cardType: null,
+        description: '積滿灰塵的空房間，可以直接通行。',
+        isStairs: false,
+        special: null,
+        connectsTo: null
+      };
+    } else {
+      drawn = room.roomDeck.splice(deckIdx, 1)[0];
+    }
+
+    const baseDoors = drawn.doors ? { ...drawn.doors } : { N: true, E: true, S: true, W: true };
+    // 自動轉到第一個能對接的合法角度作為預設預覽（玩家仍可自由旋轉到喜歡的角度！）
+    let initRot = 0;
+    for (let r = 0; r < 4; r++) {
+      if (rotateDoorsCW(baseDoors, r)[requiredDoor]) {
+        initRot = r;
+        break;
+      }
+    }
+
+    room.pendingTile = {
+      playerId: player.playerId,
+      floor: player.floor,
+      x: nx,
+      y: ny,
+      requiredDoor,
+      baseDoors,
+      rotation: initRot,
+      tile: drawn
+    };
+    addLog(room, `「${player.name}」打開門發現了新房間【${drawn.icon} ${drawn.name}】，正在旋轉調整門的位置…`, 'move');
+    if (cb) cb({ ok: true, pending: true });
+    broadcastRoom(room);
+  });
+
+  // 旋轉待放置房間
+  socket.on('game:rotatePendingTile', (_, cb) => {
+    const ctx = findPlayerContext(socket.id);
+    if (!ctx || !ctx.room.pendingTile) return;
+    const { room, player } = ctx;
+    if (room.pendingTile.playerId !== player.playerId && player.playerId !== room.hostPlayerId) return;
+    room.pendingTile.rotation = (room.pendingTile.rotation + 1) % 4;
     if (cb) cb({ ok: true });
     broadcastRoom(room);
   });
 
-  // 5.5 觸發房間特殊功能
+  // 確認放置新房間（後端嚴格檢查門是否有對接！）
+  socket.on('game:confirmPendingTile', (_, cb) => {
+    const ctx = findPlayerContext(socket.id);
+    if (!ctx || !ctx.room.pendingTile) return;
+    const { room, player } = ctx;
+    const pt = room.pendingTile;
+    if (pt.playerId !== player.playerId && player.playerId !== room.hostPlayerId) return;
+
+    const finalDoors = rotateDoorsCW(pt.baseDoors, pt.rotation);
+    if (!finalDoors[pt.requiredDoor]) {
+      if (cb) cb({ ok: false, error: `這間房間必須有一道門朝向「${DIRS[pt.requiredDoor].label}」才能跟原本的門對接！` });
+      return;
+    }
+
+    const d = pt.tile;
+    const newTile = {
+      id: d.id,
+      doors: finalDoors,
+      image: d.image || null,
+      name: d.name,
+      floor: pt.floor,
+      x: pt.x,
+      y: pt.y,
+      icon: d.icon,
+      cardType: d.cardType,
+      triggered: d.cardType === null,
+      description: d.description,
+      isStairs: Boolean(d.isStairs),
+      special: d.special || null,
+      connectsTo: d.connectsTo ? { ...d.connectsTo } : null
+    };
+    room.tiles.push(newTile);
+    room.pendingTile = null;
+
+    finalizeEnterTile(room, player, newTile, true);
+    if (cb) cb({ ok: true });
+    broadcastRoom(room);
+  });
+
   socket.on('game:useRoomSpecial', (_, cb) => {
     const ctx = findPlayerContext(socket.id);
     if (!ctx || (ctx.room.phase !== 'explore' && ctx.room.phase !== 'haunt')) return;
@@ -678,7 +749,6 @@ io.on('connection', (socket) => {
       if (cb) cb({ ok: false, error: '你在這間房間已經使用過特殊功能囉！' });
       return;
     }
-
     if (sp.oncePerPlayer) player.usedSpecials.push(tile.id);
 
     if (sp.id === 'drink_boba') {
@@ -692,88 +762,52 @@ io.on('connection', (socket) => {
       adjustPlayerStat(room, player, 'speed', 1, '🎲 撈到一顆超順手的幸運骰');
     } else if (sp.id === 'touch_mint_box') {
       adjustPlayerStat(room, player, 'sanity', -1, '✨ 忍不住摸了絕版未拆封盒，良心有點痛');
-      performCardDraw(room, player, 'item', true);
+      performCardDraw(room, player, 'item');
     } else if (sp.id === 'slap_fuse_box') {
       const roll = rollBetrayalDice(3);
       room.lastDice = { playerName: player.name, reason: '拍總電箱（知識 3 顆，需 ≥ 3）', ...roll, time: Date.now() };
-      if (roll.total >= 3) {
-        adjustPlayerStat(room, player, 'speed', 1, `⚡ 電箱亮了！（擲出 ${roll.total}）`);
-      } else {
-        adjustPlayerStat(room, player, 'sanity', -1, `⚡ 被小電了一下！（擲出 ${roll.total}）`);
-      }
+      if (roll.total >= 3) adjustPlayerStat(room, player, 'speed', 1, `⚡ 電箱亮了！（擲出 ${roll.total}）`);
+      else adjustPlayerStat(room, player, 'sanity', -1, `⚡ 被小電了一下！（擲出 ${roll.total}）`);
     } else if (sp.id === 'peek_deck') {
       const next = room.roomDeck[0];
-      if (next) {
-        addLog(room, `🕵️「${player.name}」偷看了庫存清單，下一間未探索房間是【${next.icon} ${next.name}】！`, 'info');
-      } else {
-        addLog(room, `🕵️ 庫存清單已經空了，所有房間都快翻完了！`, 'info');
-      }
+      addLog(room, next ? `🕵️「${player.name}」偷看了庫存清單，下一間未探索房間是【${next.icon} ${next.name}】！` : `🕵️ 庫存清單已經空了！`, 'info');
     }
     if (cb) cb({ ok: true });
     broadcastRoom(room);
   });
 
-  // 6. 調整屬性滑軌
   socket.on('game:adjustStat', ({ stat, delta }) => {
     const ctx = findPlayerContext(socket.id);
     if (!ctx) return;
     const { room, player } = ctx;
     if (!['speed', 'might', 'sanity', 'knowledge'].includes(stat)) return;
-    const d = delta > 0 ? 1 : -1;
-    const next = Math.max(0, Math.min(7, (player.statsIndex[stat] ?? 3) + d));
-    if (next === player.statsIndex[stat]) return;
-    player.statsIndex[stat] = next;
-
-    const labels = { speed: '速度', might: '力量', sanity: '理智', knowledge: '知識' };
-    const ch = CHARACTERS.find((c) => c.id === player.characterId);
-    const st = getCharStats(ch, player.variant); const val = st ? st[stat].track[next] : next;
-    addLog(room, `「${player.name}」的${labels[stat]}調整為 ${val}（格數 ${next}/7）。`, 'stat');
+    adjustPlayerStat(room, player, stat, delta > 0 ? 1 : -1, '手動調整');
     broadcastRoom(room);
   });
 
-  // 7. 擲骰（山中小屋 0/1/2 特殊骰）
   socket.on('game:rollDice', ({ count, reason }) => {
     const ctx = findPlayerContext(socket.id);
     if (!ctx) return;
     const { room, player } = ctx;
     const res = rollBetrayalDice(count);
     const label = String(reason || '一般檢定').slice(0, 20);
-    room.lastDice = {
-      playerName: player.name,
-      reason: label,
-      ...res,
-      time: Date.now()
-    };
+    room.lastDice = { playerName: player.name, reason: label, ...res, time: Date.now() };
     addLog(room, `🎲「${player.name}」進行【${label}】擲出 ${res.count} 顆骰：[${res.results.join(', ')}] ＝ ${res.total} 點`, 'dice');
     broadcastRoom(room);
   });
 
-  // 8. 手動補抽牌（事件 / 道具 / 預兆）
-  socket.on('game:drawCard', ({ type }) => {
-    const ctx = findPlayerContext(socket.id);
-    if (!ctx) return;
-    const { room, player } = ctx;
-    performCardDraw(room, player, type, false);
-    broadcastRoom(room);
-  });
-
-  // 9. 測試/房主手動觸發指定作祟劇本
   socket.on('game:triggerHauntTest', ({ hauntId }) => {
     const ctx = findPlayerContext(socket.id);
-    if (!ctx) return;
-    const { room, player } = ctx;
-    if (room.phase === 'lobby') return;
-    triggerHaunt(room, player, hauntId || null);
-    broadcastRoom(room);
+    if (!ctx || ctx.room.phase === 'lobby') return;
+    triggerHaunt(ctx.room, ctx.player, hauntId || null);
+    broadcastRoom(ctx.room);
   });
 
-  // 10. 結束回合
   socket.on('game:endTurn', () => {
     const ctx = findPlayerContext(socket.id);
     if (!ctx || (ctx.room.phase !== 'explore' && ctx.room.phase !== 'haunt')) return;
     const { room } = ctx;
-    if (room.turnOrder.length === 0) return;
-
+    if (room.pendingTile || room.turnOrder.length === 0) return;
     room.turnIndex = (room.turnIndex + 1) % room.turnOrder.length;
     if (room.turnIndex === 0) room.round += 1;
     const nextPlayer = room.players.find((p) => p.playerId === room.turnOrder[room.turnIndex]);
@@ -782,95 +816,78 @@ io.on('connection', (socket) => {
     broadcastRoom(room);
   });
 
-  // 11. 操作次要人物（NPC）— 移動 / 調整血量 / 發送台詞
-  socket.on('npc:move', ({ instanceId, dx, dy, targetFloor }) => {
+  socket.on('npc:move', ({ instanceId, dx, dy }) => {
     const ctx = findPlayerContext(socket.id);
     if (!ctx || ctx.room.phase !== 'haunt') return;
     const { room, player } = ctx;
     const npc = room.npcs.find((n) => n.instanceId === instanceId);
     if (!npc) return;
-
     const isTraitor = room.haunt && room.haunt.traitorPlayerId === player.playerId;
-    const isHost = player.playerId === room.hostPlayerId;
-    if (npc.owner === 'traitor' && !isTraitor && !isHost) return;
-
-    if (targetFloor && ['upper', 'ground', 'basement'].includes(targetFloor)) {
-      npc.floor = targetFloor;
-      npc.x = 0;
-      npc.y = 0;
-      addLog(room, `${npc.avatar} ${npc.name} 移動到了樓層【${targetFloor}】。`, 'npc');
-    } else {
-      npc.x = Math.max(-3, Math.min(3, npc.x + (Math.max(-1, Math.min(1, Number(dx) || 0)))));
-      npc.y = Math.max(-3, Math.min(3, npc.y + (Math.max(-1, Math.min(1, Number(dy) || 0)))));
-      const { tile } = revealRoomTile(room, npc.floor, npc.x, npc.y);
-      addLog(room, `${npc.avatar} ${npc.name} 移動到了【${tile.icon} ${tile.name}】。`, 'npc');
-    }
+    if (npc.owner === 'traitor' && !isTraitor && player.playerId !== room.hostPlayerId) return;
+    npc.x = Math.max(-3, Math.min(3, npc.x + Math.max(-1, Math.min(1, Number(dx) || 0))));
+    npc.y = Math.max(-3, Math.min(3, npc.y + Math.max(-1, Math.min(1, Number(dy) || 0))));
+    const tile = findTile(room, npc.floor, npc.x, npc.y);
+    addLog(room, `${npc.avatar} ${npc.name} 移動到了${tile ? `【${tile.icon} ${tile.name}】` : `(${npc.x},${npc.y})`}。`, 'npc');
     broadcastRoom(room);
   });
 
   socket.on('npc:adjustHp', ({ instanceId, delta }) => {
     const ctx = findPlayerContext(socket.id);
     if (!ctx || ctx.room.phase !== 'haunt') return;
-    const { room } = ctx;
-    const npc = room.npcs.find((n) => n.instanceId === instanceId);
+    const npc = ctx.room.npcs.find((n) => n.instanceId === instanceId);
     if (!npc) return;
     npc.hp = Math.max(0, Math.min(npc.maxHp, npc.hp + (delta > 0 ? 1 : -1)));
-    addLog(room, `${npc.avatar} ${npc.name} 狀態值變為 ${npc.hp}/${npc.maxHp}。`, 'npc');
-    broadcastRoom(room);
+    addLog(ctx.room, `${npc.avatar} ${npc.name} 狀態值變為 ${npc.hp}/${npc.maxHp}。`, 'npc');
+    broadcastRoom(ctx.room);
   });
 
   socket.on('npc:say', ({ instanceId }) => {
     const ctx = findPlayerContext(socket.id);
     if (!ctx || ctx.room.phase !== 'haunt') return;
-    const { room } = ctx;
-    const npc = room.npcs.find((n) => n.instanceId === instanceId);
+    const npc = ctx.room.npcs.find((n) => n.instanceId === instanceId);
     if (!npc || !npc.quotes.length) return;
     const quote = npc.quotes[Math.floor(Math.random() * npc.quotes.length)];
     npc.lastQuote = quote;
-    addLog(room, `${npc.avatar} ${npc.name}：${quote}`, 'npc');
-    broadcastRoom(room);
+    addLog(ctx.room, `${npc.avatar} ${npc.name}：${quote}`, 'npc');
+    broadcastRoom(ctx.room);
   });
 
-  // 12. 重開一局（保留房間與玩家）
   socket.on('game:resetToLobby', () => {
     const ctx = findPlayerContext(socket.id);
-    if (!ctx) return;
-    const { room, player } = ctx;
-    if (player.playerId !== room.hostPlayerId) return;
+    if (!ctx || ctx.player.playerId !== ctx.room.hostPlayerId) return;
+    const { room } = ctx;
     room.phase = 'lobby';
     room.haunt = null;
     room.npcs = [];
+    room.pendingTile = null;
     room.lastCard = null;
     room.lastDice = null;
     addLog(room, `房主重置了房間，回到選角大廳。`, 'system');
     broadcastRoom(room);
   });
 
-  // 13. 聊天訊息
   socket.on('chat:send', ({ text }) => {
     const ctx = findPlayerContext(socket.id);
     if (!ctx) return;
-    const { room, player } = ctx;
     const msg = String(text || '').trim().slice(0, 140);
     if (!msg) return;
-    room.chat.push({
+    ctx.room.chat.push({
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      sender: player.name,
+      sender: ctx.player.name,
       text: msg,
       time: new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' })
     });
-    if (room.chat.length > 60) room.chat.shift();
-    broadcastRoom(room);
+    if (ctx.room.chat.length > 60) ctx.room.chat.shift();
+    broadcastRoom(ctx.room);
   });
 
   socket.on('disconnect', () => {
     const ctx = findPlayerContext(socket.id);
     if (!ctx) return;
-    const { room, player } = ctx;
-    player.connected = false;
-    player.socketId = null;
-    addLog(room, `「${player.name}」暫時離線了。`, 'system');
-    broadcastRoom(room);
+    ctx.player.connected = false;
+    ctx.player.socketId = null;
+    addLog(ctx.room, `「${ctx.player.name}」暫時離線了。`, 'system');
+    broadcastRoom(ctx.room);
   });
 });
 

@@ -11,13 +11,13 @@
     <!-- 1. 首頁：建立 / 加入房間 -->
     <section id="view-entry" class="view active">
       <div class="entry-card">
-        <div class="brand-badge">廢棄桌遊店 · 2–6 人連線骨架 v0.1</div>
+        <div class="brand-badge">廢棄桌遊店 · 蒸氣龐克連線版 v0.7</div>
         <h1>圍桌小屋</h1>
         <p class="subtitle">燈管還在閃、珍奶還沒倒、最後一顆米寶好像正在看你。</p>
 
         <div class="form-group">
           <label for="input-name">你的玩家暱稱</label>
-          <input id="input-name" type="text" maxlength="20" placeholder="例如：小陳、阿明..." />
+          <input id="input-name" type="text" maxlength="20" placeholder="例如：加特林、陳主任..." />
         </div>
 
         <button id="btn-create" class="btn btn-primary btn-block">建立新房間</button>
@@ -48,8 +48,8 @@
 
       <main class="lobby-container">
         <div class="lobby-header">
-          <h2>選擇你的主要角色（6 位朋友專屬欄位）</h2>
-          <p class="muted">目前為骨架佔位資料，之後直接修改 <code>data/characters.js</code> 就能換成你的朋友。</p>
+          <h2>選擇你的主要角色（6 位朋友專屬面具造型）</h2>
+          <p class="muted">每位角色提供 <strong>A / B 雙面</strong>可選。之後可直接編輯 <code>data/characters.js</code> 補齊特色與口頭禪。</p>
         </div>
 
         <div id="char-grid" class="char-grid"></div>
@@ -96,6 +96,11 @@
             <button class="floor-tab" data-floor="basement">地下室倉儲區</button>
           </div>
 
+          <div class="map-legend tiny muted">
+            <span><i class="legend-door"></i>金色缺口＝門（可通行）</span>
+            <span><i class="legend-wall"></i>實線框＝牆壁（無法通過）</span>
+          </div>
+
           <div id="map-grid" class="map-grid"></div>
 
           <div id="current-room-card" class="current-room-card"></div>
@@ -117,8 +122,8 @@
             </div>
 
             <div class="floor-jump">
-              <p class="tiny muted">樓層移動規則</p>
-              <p class="tiny muted" style="max-width:170px;line-height:1.35">從大廳走「二樓樓梯」上 2F；開出「老舊貨梯」或「塌陷木地板」才可去地下室。</p>
+              <p class="tiny muted">探索與抽卡規則</p>
+              <p class="tiny muted" style="max-width:190px;line-height:1.35">只有門對門才能移動；開新房間可自由旋轉對接。踏入未觸發的事件/道具/預兆房將自動抽卡並停下。</p>
             </div>
 
             <button id="btn-end-turn" class="btn btn-secondary btn-sm">結束我的回合</button>
@@ -128,29 +133,31 @@
         <!-- 右側分頁欄 -->
         <div class="panel side-panel">
           <div class="side-tabs">
-            <button class="side-tab active" data-tab="me">角色/骰子</button>
+            <button class="side-tab active" data-tab="me">角色/物品</button>
+            <button class="side-tab" data-tab="party">全員能力</button>
             <button class="side-tab" data-tab="manual">秘密手冊</button>
             <button class="side-tab" data-tab="npcs">次要人物</button>
             <button class="side-tab" data-tab="log">紀錄/聊天</button>
           </div>
 
-          <!-- 分頁 1：我的角色與操作 -->
+          <!-- 分頁 1：我的角色、物品欄與擲骰 -->
           <div id="tab-me" class="side-content active">
             <div id="my-char-card" class="mini-card"></div>
 
             <div class="sub-box">
-              <h4>屬性滑軌</h4>
+              <h4>我的即時能力值</h4>
               <div id="my-stats" class="stats-list"></div>
             </div>
 
             <div class="sub-box">
-              <h4>抽牌區（廢棄桌遊店牌庫）</h4>
-              <div class="btn-row">
-                <button class="btn btn-sm btn-event" data-draw="event">抽事件</button>
-                <button class="btn btn-sm btn-item" data-draw="item">抽道具</button>
-                <button class="btn btn-sm btn-omen" data-draw="omen">抽預兆</button>
-              </div>
-              <div id="last-card-box" class="result-box muted">尚未抽牌</div>
+              <h4>物品欄（道具 / 預兆 / 事件卡）</h4>
+              <p class="tiny muted" style="margin-bottom:6px">進入未觸發房間時由系統自動抽卡並收入此處，點擊卡片可查看完整效果。</p>
+              <div id="my-items" class="inventory-list muted">目前空空如也</div>
+            </div>
+
+            <div class="sub-box">
+              <h4>最近一次自動觸發卡片</h4>
+              <div id="last-card-box" class="result-box muted">尚未觸發任何卡片</div>
             </div>
 
             <div class="sub-box">
@@ -172,11 +179,6 @@
               <div id="last-dice-box" class="result-box muted">尚未擲骰</div>
             </div>
 
-            <div class="sub-box">
-              <h4>持有道具 / 預兆</h4>
-              <div id="my-items" class="card-tags muted">目前空空如也</div>
-            </div>
-
             <div class="sub-box test-box">
               <h4>開發測試：手動觸發劇本</h4>
               <div class="dice-controls">
@@ -186,21 +188,30 @@
             </div>
           </div>
 
-          <!-- 分頁 2：秘密手冊（伺服器保密分發） -->
-          <div id="tab-manual" class="side-content">
-            <div id="manual-content" class="manual-box">
-              <p class="muted">目前尚未觸發作祟。<br />抽到預兆卡並擲骰失敗後，伺服器會把「叛徒專屬」或「生存者專屬」的秘密手冊單獨傳到這裡。</p>
+          <!-- 分頁 2：全員即時能力 -->
+          <div id="tab-party" class="side-content">
+            <div class="sub-box">
+              <h4>全員即時能力一覽</h4>
+              <p class="tiny muted" style="margin-bottom:8px">所有玩家可互相查看即時能力值；若劇本或道具啟用隱藏機制，該玩家能力將顯示為「已隱藏」。</p>
+              <div id="party-list" class="party-list"></div>
             </div>
           </div>
 
-          <!-- 分頁 3：次要人物 NPC -->
+          <!-- 分頁 3：秘密手冊（伺服器保密分發） -->
+          <div id="tab-manual" class="side-content">
+            <div id="manual-content" class="manual-box">
+              <p class="muted">目前尚未觸發作祟。<br />踏入預兆房自動抽卡並擲骰失敗後，伺服器會把「叛徒專屬」或「生存者專屬」的秘密手冊單獨傳到這裡。</p>
+            </div>
+          </div>
+
+          <!-- 分頁 4：次要人物 NPC -->
           <div id="tab-npcs" class="side-content">
             <div id="npc-list" class="npc-list">
               <p class="muted">作祟開始後，該劇本專屬的次要人物（NPC）會自動出現在這裡與地圖上。</p>
             </div>
           </div>
 
-          <!-- 分頁 4：行動紀錄 & 聊天 -->
+          <!-- 分頁 5：行動紀錄 & 聊天 -->
           <div id="tab-log" class="side-content">
             <div id="game-logs" class="log-feed"></div>
             <form id="chat-form" class="chat-form">
@@ -211,6 +222,54 @@
         </div>
       </div>
     </section>
+  </div>
+
+  <!-- 旋轉對接新房間視窗 -->
+  <div id="pending-tile-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="pt-title">發現新房間！</h3>
+        <span id="pt-badge" class="type-pill">空房間</span>
+      </div>
+      <div class="pt-body">
+        <img id="pt-img" class="pt-img hidden" src="" alt="" />
+        <div class="pt-preview-wrap">
+          <div id="pt-door-box" class="pt-door-box">
+            <span class="pt-wall-label n">北</span>
+            <span class="pt-wall-label e">東</span>
+            <span class="pt-wall-label s">南</span>
+            <span class="pt-wall-label w">西</span>
+            <div class="pt-center-icon" id="pt-icon">🚪</div>
+          </div>
+          <div id="pt-align-msg" class="tiny"></div>
+        </div>
+      </div>
+      <p id="pt-desc" class="tiny muted" style="line-height:1.5;margin-top:8px"></p>
+      <div id="pt-error" class="error-text"></div>
+      <div class="modal-actions">
+        <button id="btn-rotate-tile" class="btn btn-secondary">↻ 順時針旋轉 90°</button>
+        <button id="btn-confirm-tile" class="btn btn-primary">✓ 確認放置並進入</button>
+      </div>
+      <p id="pt-wait-hint" class="tiny muted hidden" style="text-align:center;margin-top:8px"></p>
+    </div>
+  </div>
+
+  <!-- 卡片效果詳情視窗（自動抽卡或點擊物品欄開啟） -->
+  <div id="card-detail-modal" class="modal-backdrop hidden">
+    <div class="modal-card card-detail-box">
+      <div class="modal-header">
+        <span id="cd-type-badge" class="type-pill">道具卡</span>
+        <button id="btn-close-card" class="btn btn-xs btn-ghost">關閉</button>
+      </div>
+      <div class="cd-icon" id="cd-icon">🃏</div>
+      <h3 id="cd-name">卡片名稱</h3>
+      <p id="cd-owner" class="tiny muted"></p>
+      <div class="cd-text" id="cd-text"></div>
+      <div class="cd-effect" id="cd-effect"></div>
+      <div class="modal-actions" style="justify-content:center;margin-top:14px">
+        <button id="btn-card-ok" class="btn btn-primary">知道了</button>
+      </div>
+    </div>
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
