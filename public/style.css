@@ -771,3 +771,89 @@ input:focus, select:focus {
 .chat-form input {
   flex: 1;
 }
+
+.char-portrait {
+  width: 68px;
+  height: 68px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 2px solid var(--brass);
+  flex-shrink: 0;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.55);
+}
+
+.char-portrait-sm {
+  width: 50px;
+  height: 50px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 2px solid var(--brass-bright);
+  flex-shrink: 0;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5);
+}
+
+.token-player-img {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--brass-bright);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+}
+
+.token-player-img.traitor {
+  border-color: #ff5b4d;
+  box-shadow: 0 0 6px rgba(255, 91, 77, 0.9);
+}
+
+.current-room-card {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  background: linear-gradient(180deg, #2b1f18, #1d140f);
+  border: 1px solid var(--brass);
+  border-radius: 10px;
+  padding: 10px;
+}
+
+.room-preview-img {
+  width: 92px;
+  height: 92px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 2px solid var(--brass-bright);
+  flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+}
+
+.room-preview-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.room-preview-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.room-special-row {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.move-dice-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 150px;
+}
+
+button:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}

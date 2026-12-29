@@ -98,7 +98,14 @@
 
           <div id="map-grid" class="map-grid"></div>
 
+          <div id="current-room-card" class="current-room-card"></div>
+
           <div class="move-controls">
+            <div class="move-dice-box">
+              <button id="btn-roll-move" class="btn btn-primary btn-sm">🎲 擲移動骰</button>
+              <div id="moves-left-badge" class="tiny muted">尚未擲骰</div>
+              <div id="move-msg" class="tiny" style="color:#ff9482;min-height:14px"></div>
+            </div>
             <div class="dpad">
               <button class="btn btn-sm" data-move="0,-1">↑</button>
               <div class="dpad-mid">

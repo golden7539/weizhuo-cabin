@@ -32,7 +32,7 @@ module.exports = [
     triggerText: '[作祟開場演出待補]',
     secondaryNpcs: [
       { npcId: 'snack_gremlin', floor: 'ground', x: 0, y: 0 },
-      { npcId: 'shop_cat', floor: 'ground', x: 0, y: 0 }
+      { npcId: 'shop_dog', floor: 'ground', x: 0, y: 0 }
     ],
     traitorGuide: {
       roleTitle: '叛徒：陳主任',
@@ -98,7 +98,7 @@ module.exports = [
     triggerText: '[作祟開場演出待補]',
     secondaryNpcs: [
       { npcId: 'overtime_boss', floor: 'ground', x: 0, y: 0 },
-      { npcId: 'shop_cat', floor: 'upper', x: 0, y: 0 }
+      { npcId: 'shop_dog', floor: 'upper', x: 0, y: 0 }
     ],
     traitorGuide: {
       roleTitle: '叛徒：海尼根',

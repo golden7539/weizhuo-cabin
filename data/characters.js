@@ -8,6 +8,7 @@
 module.exports = [
   {
     id: 'p1',
+    image: 'images/characters/p1.jpg',
     name: '加特林',
     roleTag: '[特色待補]',
     avatar: '🔫',
@@ -40,6 +41,7 @@ module.exports = [
   },
   {
     id: 'p2',
+    image: 'images/characters/p2.jpg',
     name: '陳主任',
     roleTag: '[特色待補]',
     avatar: '📋',
@@ -72,6 +74,7 @@ module.exports = [
   },
   {
     id: 'p3',
+    image: 'images/characters/p3.jpg',
     name: '何大師',
     roleTag: '[特色待補]',
     avatar: '💪',
@@ -104,6 +107,7 @@ module.exports = [
   },
   {
     id: 'p4',
+    image: 'images/characters/p4.jpg',
     name: '熊貓男',
     roleTag: '[特色待補]',
     avatar: '🐼',
@@ -136,6 +140,7 @@ module.exports = [
   },
   {
     id: 'p5',
+    image: 'images/characters/p5.jpg',
     name: '海尼根',
     roleTag: '[特色待補]',
     avatar: '🍺',
@@ -168,6 +173,7 @@ module.exports = [
   },
   {
     id: 'p6',
+    image: 'images/characters/p6.jpg',
     name: '右手靜',
     roleTag: '[特色待補]',
     avatar: '✋',

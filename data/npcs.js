@@ -1,9 +1,6 @@
 /**
  * 次要人物 / NPC 定義檔
- * 每一套作祟劇本（haunts.js）都可以透過 id 召喚這裡的次要人物到地圖上。
- * owner:
- *   - 'traitor'：由叛徒控制移動與台詞
- *   - 'system' ：中立或事件型 NPC（由房主或系統協助操作）
+ * 已移除店貓，替換為白色小比熊「年糕」🐶！
  */
 module.exports = {
   ghost_clerk: {
@@ -23,21 +20,21 @@ module.exports = {
       '「低消一杯紅茶，別裝沒看到。」'
     ]
   },
-  shop_cat: {
-    id: 'shop_cat',
-    image: 'images/npcs/shop_cat.jpg',
-    name: '鎮店橘貓「胖達」',
-    avatar: '🐈',
+  shop_dog: {
+    id: 'shop_dog',
+    image: 'images/npcs/shop_dog.jpg',
+    name: '鎮店小比熊「年糕」',
+    avatar: '🐶',
     owner: 'system',
     speed: 5,
     power: 2,
-    hp: 2,
-    maxHp: 2,
-    description: '[佔位描述] 喜歡直接躺在展開的地圖版塊正中央，移動牠需要意志力。',
+    hp: 3,
+    maxHp: 3,
+    description: '店裡最可愛的白色毛球比熊犬！喜歡戴著銅製護目鏡趴在遊戲地圖中間討摸摸。',
     quotes: [
-      '「喵。（一腳把你的棋子撥進盒底）」',
-      '「呼嚕呼嚕…這塊牌子現在是我的床。」',
-      '「（盯著你手上的零食袋）」'
+      '「汪！（一臉無辜地把你的骰子叼進沙發底下）」',
+      '「（蓬鬆的白毛蹭了蹭你的腳，理智感覺回滿了）」',
+      '「汪嗚～（緊盯著你手上的零食袋）」'
     ]
   },
   rule_golem: {

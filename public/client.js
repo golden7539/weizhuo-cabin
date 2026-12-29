@@ -103,6 +103,7 @@ document.querySelectorAll('.floor-tab').forEach((btn) => {
     viewingFloor = btn.dataset.floor;
     renderFloorTabs();
     renderMap();
+  renderCurrentRoom();
   });
 });
 
@@ -113,19 +114,39 @@ function renderFloorTabs() {
 }
 
 // 3. 移動與換樓層
+function showMoveMsg(msg) {
+  const el = $('move-msg');
+  if (!el) return;
+  el.textContent = msg || '';
+  if (msg) setTimeout(() => { if (el.textContent === msg) el.textContent = ''; }, 2500);
+}
+
+$('btn-roll-move').addEventListener('click', () => {
+  socket.emit('game:rollMove', {}, (res) => {
+    if (res && !res.ok) showMoveMsg(res.error);
+  });
+});
+
 document.querySelectorAll('[data-move]').forEach((btn) => {
   btn.addEventListener('click', () => {
     const [dx, dy] = btn.dataset.move.split(',').map(Number);
-    socket.emit('game:move', { dx, dy });
+    socket.emit('game:move', { dx, dy }, (res) => {
+      if (res && !res.ok) showMoveMsg(res.error);
+    });
   });
 });
 
 document.querySelectorAll('[data-jump]').forEach((btn) => {
   btn.addEventListener('click', () => {
     const targetFloor = btn.dataset.jump;
-    socket.emit('game:move', { targetFloor });
-    viewingFloor = targetFloor;
-    renderFloorTabs();
+    socket.emit('game:move', { targetFloor }, (res) => {
+      if (res && !res.ok) {
+        showMoveMsg(res.error);
+      } else {
+        viewingFloor = targetFloor;
+        renderFloorTabs();
+      }
+    });
   });
 });
 
@@ -200,7 +221,7 @@ function renderLobby() {
     card.className = `char-card ${isMine ? 'selected' : ''} ${isTakenByOther ? 'taken' : ''}`;
     card.innerHTML = `
       <div class="char-card-head">
-        <div class="char-avatar">${ch.avatar}</div>
+        ${ch.image ? `<img class="char-portrait" src="${ch.image}" alt="${ch.name}" />` : `<div class="char-avatar">${ch.avatar}</div>`}
         <div>
           <div><strong>${ch.name}</strong></div>
           <div class="char-tag">${ch.roleTag}</div>
@@ -262,7 +283,7 @@ function renderMap() {
         playersHere
           .map((p) => {
             const ch = getChar(p.characterId);
-            return `<span title="${p.name}${p.isTraitor ? '（叛徒）' : ''}">${ch ? ch.avatar : '🙂'}</span>`;
+            return ch && ch.image ? `<img class="token-player-img ${p.isTraitor ? 'traitor' : ''}" src="${ch.image}" alt="${p.name}" title="${p.name}${p.isTraitor ? '（叛徒）' : ''}" />` : `<span title="${p.name}${p.isTraitor ? '（叛徒）' : ''}">${ch ? ch.avatar : '🙂'}</span>`;
           })
           .join('') +
         npcsHere
@@ -299,7 +320,7 @@ function renderMyPanel() {
 
   $('my-char-card').innerHTML = `
     <div class="char-card-head" style="margin-bottom:4px">
-      <div class="char-avatar">${ch ? ch.avatar : '🙂'}</div>
+      ${ch && ch.image ? `<img class="char-portrait-sm" src="${ch.image}" alt="${ch.name}" />` : `<div class="char-avatar">${ch ? ch.avatar : '🙂'}</div>`}
       <div>
         <div><strong>${me.name}</strong> · ${ch ? ch.name : ''}（${me.variant || 'A'} 面）</div>
         <div class="tiny ${isMyTurn ? '' : 'muted'}" style="${isMyTurn ? 'color:#e59a3a;font-weight:700' : ''}">
@@ -453,6 +474,66 @@ function renderLogs() {
   feed.innerHTML = combined.map((item) => `<div class="log-item ${item.cls}">${item.html}</div>`).join('');
 }
 
+
+function renderCurrentRoom() {
+  const me = getMe();
+  const box = $('current-room-card');
+  if (!me || !box) return;
+  const tile = state.tiles.find((t) => t.floor === me.floor && t.x === me.x && t.y === me.y);
+  const badge = $('moves-left-badge');
+  const rollBtn = $('btn-roll-move');
+  const ch = getChar(me.characterId);
+  const st = getCharStats(ch, me.variant);
+  const speedVal = st ? st.speed.track[me.statsIndex.speed ?? 3] : 3;
+
+  if (me.movesLeft === null || me.movesLeft === undefined) {
+    rollBtn.disabled = false;
+    rollBtn.textContent = `🎲 擲移動骰（速度 ${speedVal} 顆）`;
+    badge.innerHTML = '本回合尚未擲移動骰';
+  } else {
+    rollBtn.disabled = true;
+    rollBtn.textContent = '本回合已擲骰';
+    badge.innerHTML = `剩餘步數：<strong style="color:#f2ca74">${me.movesLeft}</strong> 步`;
+  }
+
+  if (!tile) {
+    box.innerHTML = '';
+    return;
+  }
+
+  const typeLabel = { event: '事件房', item: '道具房', omen: '預兆房' };
+  const sp = tile.special;
+  const alreadyUsed = sp && sp.oncePerPlayer && (me.usedSpecials || []).includes(tile.id);
+
+  box.innerHTML = `
+    ${tile.image ? `<img class="room-preview-img" src="${tile.image}" alt="${tile.name}" />` : ''}
+    <div class="room-preview-body">
+      <div class="room-preview-head">
+        <strong>${tile.icon} ${tile.name}</strong>
+        <span class="tiny muted">${tile.cardType ? typeLabel[tile.cardType] : tile.isStairs ? '樓梯連通口' : ''}</span>
+      </div>
+      <div class="tiny muted" style="margin-top:3px;line-height:1.45">${tile.description || ''}</div>
+      ${sp ? `
+        <div class="room-special-row">
+          <button id="btn-room-special" class="btn btn-xs btn-secondary" ${alreadyUsed ? 'disabled' : ''}>
+            ✨ ${alreadyUsed ? '已使用過：' : ''}${sp.label}
+          </button>
+          <span class="tiny muted">${sp.description}</span>
+        </div>
+      ` : ''}
+    </div>
+  `;
+
+  const spBtn = $('btn-room-special');
+  if (spBtn && !alreadyUsed) {
+    spBtn.addEventListener('click', () => {
+      socket.emit('game:useRoomSpecial', {}, (res) => {
+        if (res && !res.ok) showMoveMsg(res.error);
+      });
+    });
+  }
+}
+
 function renderGame() {
   showView('view-game');
   $('game-room-code').textContent = state.code;
@@ -474,6 +555,7 @@ function renderGame() {
 
   renderFloorTabs();
   renderMap();
+  renderCurrentRoom();
   renderMyPanel();
   renderManual();
   renderNpcs();
