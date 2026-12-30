@@ -806,6 +806,11 @@ function triggerHaunt(room, triggeringPlayer, forcedHauntId = null, triggerMeta 
     eventUid: `haunt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     id: hauntDef.id,
     title: hauntDef.title,
+    specialMechanic: hauntDef.specialMechanic || 'spawnTentacle',
+    specialMechanicLabel: hauntDef.specialMechanicLabel || '🐙 長出觸手',
+    specialMechanicDesc: hauntDef.specialMechanicDesc || '',
+    balanceConfig: (typeof hauntDef !== 'undefined' ? hauntDef.balanceConfig : (typeof hDef !== 'undefined' ? hDef.balanceConfig : null)) || null,
+    mechanicUsedRound: -1,
     triggerText: hauntDef.triggerText,
     coop: isCoop,
     ffa: isFfa,
@@ -1231,6 +1236,7 @@ function buildStateForPlayer(room, playerId) {
         sameTileEnemies: isMe ? getSameTileEnemies(room, p) : [],
         usedSpecials: p.usedSpecials || [],
         alive: p.alive,
+        infectionStacks: p.infectionStacks || 0,
         isTraitor: isHaunt && room.haunt ? room.haunt.traitorPlayerId === p.playerId : false
       };
     }),
@@ -1275,6 +1281,11 @@ function buildStateForPlayer(room, playerId) {
       deadlineRound: room.haunt.deadlineRound,
       winner: room.haunt.winner,
       winReason: room.haunt.winReason,
+      specialMechanic: room.haunt.specialMechanic || null,
+      specialMechanicLabel: room.haunt.specialMechanicLabel || '',
+      specialMechanicDesc: room.haunt.specialMechanicDesc || '',
+      mechanicUsedThisRound: Boolean(room.haunt.mechanicUsedRound >= 0 && (room.round - room.haunt.mechanicUsedRound) < ((room.haunt.balanceConfig && room.haunt.balanceConfig.mechCooldown) || 2)),
+      mechanicCooldownLeft: (room.haunt.mechanicUsedRound >= 0 && (room.round - room.haunt.mechanicUsedRound) < ((room.haunt.balanceConfig && room.haunt.balanceConfig.mechCooldown) || 2)) ? (((room.haunt.balanceConfig && room.haunt.balanceConfig.mechCooldown) || 2) - (room.round - room.haunt.mechanicUsedRound)) : 0,
       survivorTargets: (room.haunt.survivorTargets || []).map((t) => ({ ...t, ...getLiveTargetPos(room, t) })),
       traitorTargets: (room.haunt.traitorTargets || []).map((t) => ({ ...t, ...getLiveTargetPos(room, t) }))
     } : null,
@@ -2324,6 +2335,158 @@ io.on('connection', (socket) => {
     broadcastRoom(room);
   });
 
+  socket.on('haunt:useMechanic', ({ tileKey, targetPlayerId }, cb) => {
+    const ctx = findPlayerContext(socket.id);
+    if (!ctx || ctx.room.phase !== 'haunt' || !ctx.room.haunt) {
+      if (cb) cb({ ok: false, error: '目前尚未進入劇本階段。' });
+      return;
+    }
+    const { room, player } = ctx;
+    const h = room.haunt;
+    if (h.coop) {
+      if (cb) cb({ ok: false, error: '合作危機劇本由系統自動觸發災害機制！' });
+      return;
+    }
+    if (!h.ffa && h.traitorPlayerId !== player.playerId) {
+      if (cb) cb({ ok: false, error: '只有叛徒（或大亂鬥玩家）可以主動施放劇本專屬機制！' });
+      return;
+    }
+    const reqCd = (h.balanceConfig && h.balanceConfig.mechCooldown) || 2;
+    if (h.mechanicUsedRound >= 0 && (room.round - h.mechanicUsedRound) < reqCd) {
+      const waitR = reqCd - (room.round - h.mechanicUsedRound);
+      if (cb) cb({ ok: false, error: `劇本專屬機制冷卻中，還需等待 ${waitR} 回合！` });
+      return;
+    }
+    const mech = h.specialMechanic || 'spawnTentacle';
+    const livingSurvs = room.players.filter((p) => p.alive !== false && p.playerId !== player.playerId);
+    const allTiles = room.tiles ? (Array.isArray(room.tiles) ? room.tiles : Object.values(room.tiles)) : [];
+    const pickTile = () => {
+      if (tileKey && room.tiles && room.tiles[tileKey]) return room.tiles[tileKey];
+      const bySurv = livingSurvs[0];
+      if (bySurv) {
+        const t = allTiles.find((x) => x.floor === bySurv.floor && x.x === bySurv.x && x.y === bySurv.y);
+        if (t) return t;
+      }
+      return allTiles.find((x) => x.floor === player.floor && x.x === player.x && x.y === player.y) || allTiles[0];
+    };
+    const t = pickTile();
+    let msg = '';
+    if (mech === 'collapseRoom' && t) {
+      t.collapsed = true;
+      t.collapseCracks = 3;
+      msg = `💥「${player.name}」發動【房間崩塌】！${t.name || '此房間'} 地板龜裂崩落，進出須小心肉體受傷！`;
+    } else if (mech === 'spawnTentacle' && t) {
+      t.hasTentacle = true;
+      msg = `🐙「${player.name}」發動【長出觸手】！${t.name || '此房間'} 鑽出蒸氣機械觸手，纏住經過的生存者！`;
+    } else if (mech === 'curseRoom' && t) {
+      t.cursed = true;
+      msg = `☠️「${player.name}」發動【詛咒毒霧】！${t.name || '此房間'} 籠罩紫黑毒霧，停留結束回合將扣除 1 精神！`;
+    } else if (mech === 'lockExit' && t) {
+      t.lockedExit = true;
+      msg = `🔒「${player.name}」發動【封鎖出口】！${t.name || '此房間'} 的門栓被黃銅鎖死，進出將受阻延！`;
+    } else if (mech === 'spreadInfection') {
+      const target = livingSurvs.find((p) => p.playerId === targetPlayerId) || livingSurvs[0];
+      if (target) {
+        target.infectionStacks = Math.min(4, (target.infectionStacks || 0) + 1);
+        msg = `🦠「${player.name}」發動【感染同化】！${target.name} 感染層數升至 ${target.infectionStacks}/4（檢定骰數 -${Math.min(3, target.infectionStacks)}）！`;
+        if (target.infectionStacks >= 4) {
+          applyTrackDelta(target, 'sanity', -1);
+          applyTrackDelta(target, 'might', -1);
+          target.infectionStacks = 2;
+          msg += ` ⚠️ 感染爆發！${target.name} 肉體與精神各 -1！`;
+        }
+      }
+    }
+    h.mechanicUsedRound = room.round;
+    if (msg) addLog(room, msg, 'haunt');
+    checkHauntWin(room);
+    broadcastRoom(room);
+    if (cb) cb({ ok: true, message: msg });
+  });
+
+  // v3.6 生存者淨化毒霧 / 斬斷觸手 / 破鎖 / 加固地板 / 治療感染
+  socket.on('haunt:clearHazard', (_payload, cb) => {
+    const ctx = findPlayerContext(socket.id);
+    if (!ctx || ctx.room.phase !== 'haunt' || !ctx.room.haunt) {
+      if (cb) cb({ ok: false, error: '目前尚未進入劇本階段。' });
+      return;
+    }
+    const { room, player } = ctx;
+    if (player.alive === false) {
+      if (cb) cb({ ok: false, error: '陣亡玩家無法執行淨化／拆除行動。' });
+      return;
+    }
+    if (!room.haunt.coop && !room.haunt.ffa && room.haunt.traitorPlayerId === player.playerId) {
+      if (cb) cb({ ok: false, error: '叛徒無法拆除自己場上的災害！' });
+      return;
+    }
+    const tileKey = `${player.floor}:${player.x},${player.y}`;
+    const tile = room.tiles ? room.tiles[tileKey] : null;
+    if (!tile && !(player.infectionStacks > 0)) {
+      if (cb) cb({ ok: false, error: '目前格子沒有可淨化或拆除的災害。' });
+      return;
+    }
+
+    let actionName = '';
+    let checkStat = 'knowledge';
+    let targetVal = 3;
+    let clearFn = null;
+
+    if (tile && tile.hasTentacle) {
+      actionName = '斬斷蒸氣觸手';
+      checkStat = 'might';
+      targetVal = 3;
+      clearFn = () => { tile.hasTentacle = false; };
+    } else if (tile && tile.cursed) {
+      actionName = '淨化詛咒毒霧';
+      checkStat = 'sanity';
+      targetVal = 3;
+      clearFn = () => { tile.cursed = false; };
+    } else if (tile && tile.lockedExit) {
+      actionName = '破壞封鎖門鎖';
+      checkStat = 'might';
+      targetVal = 3;
+      clearFn = () => { tile.lockedExit = false; };
+    } else if (tile && tile.collapsed) {
+      actionName = '加固崩塌地板';
+      checkStat = 'knowledge';
+      targetVal = 4;
+      clearFn = () => { tile.collapsed = false; tile.collapseCracks = 0; };
+    } else if (player.infectionStacks > 0) {
+      actionName = '淨化身上感染';
+      checkStat = 'sanity';
+      targetVal = 3;
+      clearFn = () => { player.infectionStacks = Math.max(0, player.infectionStacks - 2); };
+    } else {
+      if (cb) cb({ ok: false, error: '目前所在房間沒有需要處理的災害或感染！' });
+      return;
+    }
+
+    const statLabels = { speed: '速度', might: '力量', sanity: '理智', knowledge: '知識' };
+    if (room.haunt.balanceConfig && room.haunt.balanceConfig.hazardClearDC) {
+      targetVal = room.haunt.balanceConfig.hazardClearDC;
+    }
+    const diceCount = Math.max(1, getEffectiveStatValue(player, checkStat));
+    const roll = rollBetrayalDice(diceCount);
+    const passed = roll.total >= targetVal;
+    room.lastDice = {
+      playerName: player.name,
+      reason: `【${actionName}】${statLabels[checkStat]}檢定（需 ≥ ${targetVal}）`,
+      ...roll,
+      time: Date.now()
+    };
+    let msg = '';
+    if (passed) {
+      clearFn();
+      msg = `✨「${player.name}」成功【${actionName}】（${roll.total} ≥ ${targetVal}），危機已解除！`;
+    } else {
+      msg = `⚠️「${player.name}」嘗試【${actionName}】失敗（${roll.total} < ${targetVal}），災害依然存在。`;
+    }
+    addLog(room, msg, passed ? 'stat' : 'dice');
+    broadcastRoom(room);
+    if (cb) cb({ ok: true, passed, message: msg });
+  });
+
   socket.on('game:endTurn', (_payload, cb) => {
     const ctx = findPlayerContext(socket.id);
     if (!ctx || (ctx.room.phase !== 'explore' && ctx.room.phase !== 'haunt')) return;
@@ -2333,6 +2496,17 @@ io.on('connection', (socket) => {
     if (activeId !== ctx.player.playerId && !isMyNpcTurn) {
       if (cb) cb({ ok: false, error: '目前不是你的回合，只能結束自己（或你操控的 NPC）的回合！' });
       return;
+    }
+    // v3.5 毒霧／詛咒房回合結束扣精神
+    if (ctx.room.phase === 'haunt' && ctx.player.alive !== false && (!ctx.room.haunt || ctx.room.haunt.traitorPlayerId !== ctx.player.playerId)) {
+      const curTileKey = `${ctx.player.floor}:${ctx.player.x},${ctx.player.y}`;
+      const curTile = ctx.room.tiles ? ctx.room.tiles[curTileKey] : null;
+      if (curTile && curTile.cursed && ctx.player.lastCursedRound !== ctx.room.round) {
+        ctx.player.lastCursedRound = ctx.room.round;
+        applyTrackDelta(ctx.player, 'sanity', -1);
+        addLog(ctx.room, `☠️「${ctx.player.name}」停留在詛咒毒霧房【${curTile.name}】，結束回合時精神 -1！`, 'haunt');
+        checkHauntWin(ctx.room);
+      }
     }
     if (cb) cb({ ok: true });
     advanceTurn(ctx.room);

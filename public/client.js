@@ -517,24 +517,39 @@ function renderMap() {
       const playersHere = state.players.filter((p) => p.floor === viewingFloor && p.x === x && p.y === y);
       const npcsHere = state.npcs.filter((n) => n.floor === viewingFloor && n.x === x && n.y === y);
 
+      const activeTurnId = state.turnOrder ? state.turnOrder[state.turnIndex] : null;
       const tokensHtml =
         playersHere
           .map((p) => {
             const ch = getChar(p.characterId);
             const isMeToken = me && p.playerId === me.playerId;
+            const isTurnToken = activeTurnId === p.playerId;
+            const isDead = p.alive === false;
             const shortName = p.name.length > 5 ? p.name.slice(0, 5) : p.name;
+            const infBadge = (p.infectionStacks && p.infectionStacks > 0)
+              ? `<span class="token-infection-badge" title="感染層數 ${p.infectionStacks}/4">🦠${p.infectionStacks}</span>`
+              : '';
             const avatarEl = ch && ch.image
               ? `<img class="token-player-img ${p.isTraitor ? 'traitor' : ''} ${isMeToken ? 'is-me' : ''}" src="${ch.image}" alt="${p.name}" title="${p.name}${p.isTraitor ? '（叛徒）' : ''}" />`
               : `<span class="token-emoji">${ch ? ch.avatar : '🙂'}</span>`;
-            return `<div class="token-wrap ${isMeToken ? 'is-me' : ''}" title="${p.name}">${avatarEl}<span class="token-label">${shortName}</span></div>`;
+            return `<div class="token-wrap pawn-3d ${isMeToken ? 'is-me' : ''} ${p.isTraitor ? 'is-traitor' : ''} ${isTurnToken ? 'is-turn' : ''} ${isDead ? 'is-dead' : ''}" title="${p.name}${p.isTraitor ? '（叛徒）' : ''}">
+              <div class="pawn-standee">${avatarEl}${infBadge}</div>
+              <div class="pawn-base"></div>
+              <span class="token-label">${isDead ? '💀 ' : ''}${shortName}</span>
+            </div>`;
           })
           .join('') +
         npcsHere
           .map((n) => {
+            const isTurnNpc = activeTurnId === n.instanceId;
             const el = n.image
               ? `<img class="token-npc-img" src="${n.image}" alt="${n.name}" title="NPC：${n.name}" />`
               : `<span class="token-npc" title="NPC：${n.name}">${n.avatar}</span>`;
-            return `<div class="token-wrap npc">${el}<span class="token-label">${n.name}</span></div>`;
+            return `<div class="token-wrap pawn-3d npc ${isTurnNpc ? 'is-turn' : ''}">
+              <div class="pawn-standee">${el}</div>
+              <div class="pawn-base npc-base"></div>
+              <span class="token-label">${n.name}</span>
+            </div>`;
           })
           .join('');
 
@@ -558,6 +573,12 @@ function renderMap() {
           <div>
             <div class="tile-name">${tile.icon} ${tile.name}</div>
             <div class="tile-type">${tile.cardType ? `${typeLabel[tile.cardType]}${tile.triggered ? '✓' : '!'}` : tile.connectsTo ? '通道' : ''}</div>
+            ${(tile.collapsed || tile.hasTentacle || tile.cursed || tile.lockedExit) ? `<div class="tile-hazard-row">
+              ${tile.collapsed ? '<span class="hazard-badge collapse">💥崩塌</span>' : ''}
+              ${tile.hasTentacle ? '<span class="hazard-badge tentacle">🐙觸手</span>' : ''}
+              ${tile.cursed ? '<span class="hazard-badge curse">☠️毒霧</span>' : ''}
+              ${tile.lockedExit ? '<span class="hazard-badge lock">🔒鎖門</span>' : ''}
+            </div>` : ''}
             ${objBadges.length ? `<div class="tile-obj-row">${objBadges.join('')}</div>` : ''}
           </div>
           <div class="tile-tokens">${tokensHtml}</div>
@@ -893,7 +914,22 @@ function renderManual() {
     ` : ''}
     <div class="manual-section"><strong>陣營定位：</strong>${m.guide.roleTitle}</div>
     <div class="manual-section"><strong>故事背景：</strong>${m.guide.story}</div>
-    <div class="manual-section"><strong>明確勝利條件：</strong>${m.guide.objective}</div>
+    <div class="manual-section"><strong>明確勝利條件：</strong>${m.guide.winRule || m.guide.objective}</div>
+    ${state.hauntSummary && state.hauntSummary.specialMechanicLabel ? `
+      <div class="manual-section" style="border-left:3px solid #f2ca74;padding-left:8px;">
+        <strong>專屬場地機制：</strong>${state.hauntSummary.specialMechanicLabel}
+        <div class="tiny muted">${state.hauntSummary.specialMechanicDesc || ''}</div>
+        ${(!state.hauntSummary.coop && (state.hauntSummary.ffa || (getMe() && state.hauntSummary.traitorPlayerId === getMe().playerId))) ? `
+          <button type="button" class="btn small primary" id="btn-haunt-mechanic" onclick="window.triggerHauntMechanic()" ${state.hauntSummary.mechanicUsedThisRound ? 'disabled' : ''} style="margin-top:6px;">
+            ${state.hauntSummary.mechanicUsedThisRound ? `冷卻中（剩餘 ${state.hauntSummary.mechanicCooldownLeft || 1} 回合）` : `施放 ${state.hauntSummary.specialMechanicLabel}`}
+          </button>
+        ` : `
+          <button type="button" class="btn small secondary" id="btn-clear-hazard" onclick="window.clearCurrentHazard()" style="margin-top:6px;">
+            ✨ 淨化毒霧 / 拆觸手 / 破鎖
+          </button>
+        `}
+      </div>
+    ` : ''}
     <div class="manual-section"><strong>特殊規則：</strong>${m.guide.specialRule}</div>
   `;
 
@@ -1325,6 +1361,7 @@ socket.on('room:state', (nextState) => {
   if (audio) {
     if (state.phase === 'lobby') audio.setBgmMode('lobby');
     else if (state.phase === 'haunt') audio.setBgmMode('haunt');
+    else if (state.phase === 'ended') audio.setBgmMode('ended');
     else audio.setBgmMode('explore');
   }
   if (state.phase === 'lobby') {
@@ -1513,3 +1550,14 @@ function renderSameTileCombatButtons(mountEl, me) {
   });
   mountEl.appendChild(wrap);
 }
+
+// v3.5 劇本專屬機制主動施放按鈕
+window.triggerHauntMechanic = function () {
+  if (!state || state.phase !== 'haunt' || !state.hauntSummary) return;
+  const hs = state.hauntSummary;
+  const me = getMe();
+  const tileKey = me ? `${me.floor}:${me.x},${me.y}` : null;
+  socket.emit('haunt:useMechanic', { tileKey }, (res) => {
+    if (res && !res.ok && res.error) alert(res.error);
+  });
+};

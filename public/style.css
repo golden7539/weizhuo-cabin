@@ -1857,3 +1857,107 @@ button:disabled {
   border-color: #ff6b6b !important;
   box-shadow: 0 0 12px rgba(255, 107, 107, 0.55);
 }
+
+
+/* === v3.5 3D Tabletop Pawn Standees & Haunt Hazard Overlays === */
+.pawn-3d {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  perspective: 220px;
+  transition: transform 0.2s ease, filter 0.2s ease;
+  z-index: 4;
+}
+.pawn-3d .pawn-standee {
+  position: relative;
+  transform: rotateX(-12deg) translateY(-2px);
+  transform-origin: bottom center;
+  border-radius: 10px 10px 5px 5px;
+  padding: 2px;
+  background: linear-gradient(165deg, #f8df9c, #8c6223);
+  box-shadow: 0 5px 10px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  z-index: 2;
+}
+.pawn-3d.is-me .pawn-standee {
+  background: linear-gradient(165deg, #9cf5bf, #1f7a4c);
+  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.75), 0 0 12px rgba(127, 227, 168, 0.75);
+}
+.pawn-3d.is-traitor .pawn-standee {
+  background: linear-gradient(165deg, #ff998a, #9e1b14);
+  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.78), 0 0 14px rgba(255, 91, 77, 0.85);
+}
+.pawn-3d .pawn-standee img,
+.pawn-3d .token-player-img,
+.pawn-3d .token-npc-img {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px 8px 4px 4px;
+  display: block;
+  object-fit: cover;
+  border: 1.5px solid rgba(255, 245, 220, 0.85);
+}
+.pawn-3d .pawn-base {
+  width: 44px;
+  height: 11px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 35% 30%, #f2ca74, #6e4b1f 75%, #2b1b0a 100%);
+  box-shadow: 0 4px 7px rgba(0, 0, 0, 0.85), inset 0 1px 2px rgba(255, 240, 200, 0.65);
+  z-index: 1;
+}
+.pawn-3d.is-me .pawn-base {
+  background: radial-gradient(ellipse at 35% 30%, #8bf0b8, #1e6e44 75%, #0c331e 100%);
+}
+.pawn-3d.is-traitor .pawn-base {
+  background: radial-gradient(ellipse at 35% 30%, #ff7a6b, #8a1610 75%, #3d0906 100%);
+}
+.pawn-3d .pawn-base.npc-base {
+  background: radial-gradient(ellipse at 35% 30%, #d2dce6, #5d6d7e 75%, #283747 100%);
+}
+@keyframes pawnBounce {
+  0%, 100% { transform: translateY(0) scale(1.04); filter: drop-shadow(0 0 6px rgba(255, 215, 100, 0.75)); }
+  50% { transform: translateY(-6px) scale(1.08); filter: drop-shadow(0 0 12px rgba(255, 225, 120, 1)); }
+}
+.pawn-3d.is-turn {
+  animation: pawnBounce 1.15s ease-in-out infinite;
+  z-index: 9;
+}
+.pawn-3d.is-dead {
+  opacity: 0.45;
+  filter: grayscale(1);
+}
+.token-infection-badge {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  background: #1e8449;
+  color: #fff;
+  border: 1.5px solid #abebc6;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 800;
+  padding: 0 4px;
+  line-height: 1.3;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.7);
+}
+.tile-hazard-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-top: 2px;
+  justify-content: center;
+}
+.hazard-badge {
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 999px;
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0,0,0,0.8);
+  box-shadow: 0 1px 4px rgba(0,0,0,0.6);
+}
+.hazard-badge.collapse { background: rgba(217, 107, 67, 0.92); border: 1px solid #f5cba7; }
+.hazard-badge.tentacle { background: rgba(142, 68, 173, 0.92); border: 1px solid #d7bde2; }
+.hazard-badge.curse    { background: rgba(22, 160, 133, 0.92); border: 1px solid #a3e4d7; }
+.hazard-badge.lock     { background: rgba(214, 137, 16, 0.92); border: 1px solid #fad7a0; }
