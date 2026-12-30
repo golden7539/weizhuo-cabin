@@ -1988,3 +1988,28 @@ button:disabled {
   padding: 3px 10px;
 }
 .qab-btn { font-size: 12px !important; padding: 6px 11px !important; }
+
+
+/* === v5.0 3-Second Haunt Step Tracker HUD === */
+.haunt-step-hud {
+  padding: 8px 12px;
+  margin-bottom: 8px;
+  border-radius: 10px;
+  background: linear-gradient(90deg, rgba(48, 24, 18, 0.94), rgba(28, 18, 14, 0.96));
+  border: 1.5px solid rgba(242, 202, 116, 0.65);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+.haunt-step-hud.hidden { display: none !important; }
+.hud-step-title { font-size: 12px; font-weight: 800; color: #f8e4b0; margin-bottom: 5px; }
+.hud-step-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.hud-pill {
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  color: #fff6e5;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+.hud-pill.s1 { border-color: #5dade2; }
+.hud-pill.s2 { border-color: #f5b041; }
+.hud-pill.s3 { border-color: #58d68d; }

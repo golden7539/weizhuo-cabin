@@ -100,6 +100,18 @@ module.exports = [
       "hazardClearDC": 3,
       "villainAttacksPerRound": 0,
       "villainHitChance": 0
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "集結隊友並靠近叛徒",
+        "step2": "同格發起力量戰鬥（差值扣肉體至 💀）",
+        "step3": "擊倒叛徒或完成劇本目標即獲勝"
+      },
+      "traitor": {
+        "step1": "鎖定落單或殘血生存者",
+        "step2": "同格發起力量攻擊＋施放場地機制",
+        "step3": "擊殺指定生存者數即獲勝"
+      }
     }
   },
   {
@@ -203,6 +215,18 @@ module.exports = [
       "hazardClearDC": 3,
       "villainAttacksPerRound": 0,
       "villainHitChance": 0
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "避開毒霧房並維持理智",
+        "step2": "同格發起精神對抗（差值扣精神至 💀）",
+        "step3": "逼瘋叛徒或完成淨化目標即獲勝"
+      },
+      "traitor": {
+        "step1": "散佈詛咒毒霧壓縮活動區",
+        "step2": "同格發起精神攻擊壓制低理智者",
+        "step3": "讓生存者精神歸零即獲勝"
+      }
     }
   },
   {
@@ -306,6 +330,18 @@ module.exports = [
       "hazardClearDC": 4,
       "villainAttacksPerRound": 0,
       "villainHitChance": 0
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "搜齊逃生關鍵線索／鑰匙",
+        "step2": "避開崩塌與鎖門衝向一樓玄關 (0,0)",
+        "step3": "帶出鑰匙或達標逃脫即獲勝"
+      },
+      "traitor": {
+        "step1": "卡死玄關或關鍵通道",
+        "step2": "發動封鎖出口／房間崩塌拖延",
+        "step3": "在全員逃脫前擊倒或拖過限時"
+      }
     }
   },
   {
@@ -409,6 +445,18 @@ module.exports = [
       "hazardClearDC": 3,
       "villainAttacksPerRound": 0,
       "villainHitChance": 0
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "按順序蒐集 2 條聖物線索",
+        "step2": "前往祭壇房間祝聖並執行驅魔",
+        "step3": "完成驅魔儀式即刻獲勝"
+      },
+      "traitor": {
+        "step1": "提前埋伏在祭壇或目標房",
+        "step2": "褻瀆儀式現場或擊倒持物者",
+        "step3": "破壞儀式或殺光生存者即獲勝"
+      }
     }
   },
   {
@@ -512,6 +560,18 @@ module.exports = [
       "hazardClearDC": 4,
       "villainAttacksPerRound": 0,
       "villainHitChance": 0
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "避免被貼身接觸並隨時消毒",
+        "step2": "點「淨化/拆除」壓制層數並解鎖抗體",
+        "step3": "啟動淨化抗體或清除感染源即獲勝"
+      },
+      "traitor": {
+        "step1": "貼近健康生存者散播孢子",
+        "step2": "疊滿 4/4 層感染逼對手倒戈變節",
+        "step3": "讓生存者全數倒下或倒戈即獲勝"
+      }
     }
   },
   {
@@ -615,6 +675,18 @@ module.exports = [
       "hazardClearDC": 3,
       "villainAttacksPerRound": 0,
       "villainHitChance": 0
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "集結隊友並靠近叛徒",
+        "step2": "同格發起力量戰鬥（差值扣肉體至 💀）",
+        "step3": "擊倒叛徒或完成劇本目標即獲勝"
+      },
+      "traitor": {
+        "step1": "鎖定落單或殘血生存者",
+        "step2": "同格發起力量攻擊＋施放場地機制",
+        "step3": "擊殺指定生存者數即獲勝"
+      }
     }
   },
   {
@@ -718,6 +790,18 @@ module.exports = [
       "hazardClearDC": 3,
       "villainAttacksPerRound": 0,
       "villainHitChance": 0
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "避開毒霧房並維持理智",
+        "step2": "同格發起精神對抗（差值扣精神至 💀）",
+        "step3": "逼瘋叛徒或完成淨化目標即獲勝"
+      },
+      "traitor": {
+        "step1": "散佈詛咒毒霧壓縮活動區",
+        "step2": "同格發起精神攻擊壓制低理智者",
+        "step3": "讓生存者精神歸零即獲勝"
+      }
     }
   },
   {
@@ -815,6 +899,18 @@ module.exports = [
       "hazardClearDC": 3,
       "villainAttacksPerRound": 0,
       "villainHitChance": 0
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "搜齊逃生關鍵線索／鑰匙",
+        "step2": "避開崩塌與鎖門衝向一樓玄關 (0,0)",
+        "step3": "帶出鑰匙或達標逃脫即獲勝"
+      },
+      "traitor": {
+        "step1": "卡死玄關或關鍵通道",
+        "step2": "發動封鎖出口／房間崩塌拖延",
+        "step3": "在全員逃脫前擊倒或拖過限時"
+      }
     }
   },
   {
@@ -911,13 +1007,25 @@ module.exports = [
     "storyTwist": "祭壇周圍的黃銅符文亮起暗紅光芒，每拖一回合儀式就更難阻擋。",
     "balanceConfig": {
       "traitorBonusDice": 1,
-      "survivorGoal": 6,
+      "survivorGoal": 5,
       "survivorCheckDC": 5,
       "traitorEngageChance": 0.65,
       "mechCooldown": 2,
       "hazardClearDC": 4,
       "villainAttacksPerRound": 0,
       "villainHitChance": 0
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "按順序蒐集 2 條聖物線索",
+        "step2": "前往祭壇房間祝聖並執行驅魔",
+        "step3": "完成驅魔儀式即刻獲勝"
+      },
+      "traitor": {
+        "step1": "提前埋伏在祭壇或目標房",
+        "step2": "褻瀆儀式現場或擊倒持物者",
+        "step3": "破壞儀式或殺光生存者即獲勝"
+      }
     }
   },
   {
@@ -1015,6 +1123,18 @@ module.exports = [
       "hazardClearDC": 4,
       "villainAttacksPerRound": 0,
       "villainHitChance": 0
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "避免被貼身接觸並隨時消毒",
+        "step2": "點「淨化/拆除」壓制層數並解鎖抗體",
+        "step3": "啟動淨化抗體或清除感染源即獲勝"
+      },
+      "traitor": {
+        "step1": "貼近健康生存者散播孢子",
+        "step2": "疊滿 4/4 層感染逼對手倒戈變節",
+        "step3": "讓生存者全數倒下或倒戈即獲勝"
+      }
     }
   },
   {
@@ -1112,6 +1232,18 @@ module.exports = [
       "hazardClearDC": 4,
       "villainAttacksPerRound": 0,
       "villainHitChance": 0
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "集結隊友並靠近叛徒",
+        "step2": "同格發起力量戰鬥（差值扣肉體至 💀）",
+        "step3": "擊倒叛徒或完成劇本目標即獲勝"
+      },
+      "traitor": {
+        "step1": "鎖定落單或殘血生存者",
+        "step2": "同格發起力量攻擊＋施放場地機制",
+        "step3": "擊殺指定生存者數即獲勝"
+      }
     }
   },
   {
@@ -1209,6 +1341,18 @@ module.exports = [
       "hazardClearDC": 4,
       "villainAttacksPerRound": 0,
       "villainHitChance": 0
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "避開毒霧房並維持理智",
+        "step2": "同格發起精神對抗（差值扣精神至 💀）",
+        "step3": "逼瘋叛徒或完成淨化目標即獲勝"
+      },
+      "traitor": {
+        "step1": "散佈詛咒毒霧壓縮活動區",
+        "step2": "同格發起精神攻擊壓制低理智者",
+        "step3": "讓生存者精神歸零即獲勝"
+      }
     }
   },
   {
@@ -1312,6 +1456,18 @@ module.exports = [
       "hazardClearDC": 3,
       "villainAttacksPerRound": 0,
       "villainHitChance": 0
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "搜齊逃生關鍵線索／鑰匙",
+        "step2": "避開崩塌與鎖門衝向一樓玄關 (0,0)",
+        "step3": "帶出鑰匙或達標逃脫即獲勝"
+      },
+      "traitor": {
+        "step1": "卡死玄關或關鍵通道",
+        "step2": "發動封鎖出口／房間崩塌拖延",
+        "step3": "在全員逃脫前擊倒或拖過限時"
+      }
     }
   },
   {
@@ -1415,6 +1571,18 @@ module.exports = [
       "hazardClearDC": 3,
       "villainAttacksPerRound": 0,
       "villainHitChance": 0
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "按順序蒐集 2 條聖物線索",
+        "step2": "前往祭壇房間祝聖並執行驅魔",
+        "step3": "完成驅魔儀式即刻獲勝"
+      },
+      "traitor": {
+        "step1": "提前埋伏在祭壇或目標房",
+        "step2": "褻瀆儀式現場或擊倒持物者",
+        "step3": "破壞儀式或殺光生存者即獲勝"
+      }
     }
   },
   {
@@ -1512,6 +1680,18 @@ module.exports = [
       "hazardClearDC": 4,
       "villainAttacksPerRound": 0,
       "villainHitChance": 0
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "避免被貼身接觸並隨時消毒",
+        "step2": "點「淨化/拆除」壓制層數並解鎖抗體",
+        "step3": "啟動淨化抗體或清除感染源即獲勝"
+      },
+      "traitor": {
+        "step1": "貼近健康生存者散播孢子",
+        "step2": "疊滿 4/4 層感染逼對手倒戈變節",
+        "step3": "讓生存者全數倒下或倒戈即獲勝"
+      }
     }
   },
   {
@@ -1595,13 +1775,25 @@ module.exports = [
     "storyTwist": "小屋本身像是活過來了一樣，整間店的結構與機關同時失控！",
     "balanceConfig": {
       "traitorBonusDice": 0,
-      "survivorGoal": 6,
+      "survivorGoal": 5,
       "survivorCheckDC": 5,
       "traitorEngageChance": 0,
       "mechCooldown": 2,
       "hazardClearDC": 4,
       "villainAttacksPerRound": 2,
       "villainHitChance": 0.55
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "分工處理每 2 回合自動生成的災害",
+        "step2": "攜手救回／啟動目標節點並互相助拳",
+        "step3": "倒數歸零前完成目標全員生還"
+      },
+      "traitor": {
+        "step1": "（協力災難本：由系統 AI 驅動）",
+        "step2": "每 2 回合自動生成災害與反派追擊",
+        "step3": "若全員倒下或超時則危機獲勝"
+      }
     }
   },
   {
@@ -1692,13 +1884,25 @@ module.exports = [
     "storyTwist": "地板下的銅管突然爆出滾燙白煙，整間小屋變成密室獵場。",
     "balanceConfig": {
       "traitorBonusDice": 1,
-      "survivorGoal": 7,
-      "survivorCheckDC": 5,
+      "survivorGoal": 6,
+      "survivorCheckDC": 4,
       "traitorEngageChance": 0.65,
       "mechCooldown": 2,
       "hazardClearDC": 4,
       "villainAttacksPerRound": 0,
       "villainHitChance": 0
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "集結隊友並靠近叛徒",
+        "step2": "同格發起力量戰鬥（差值扣肉體至 💀）",
+        "step3": "擊倒叛徒或完成劇本目標即獲勝"
+      },
+      "traitor": {
+        "step1": "鎖定落單或殘血生存者",
+        "step2": "同格發起力量攻擊＋施放場地機制",
+        "step3": "擊殺指定生存者數即獲勝"
+      }
     }
   },
   {
@@ -1802,6 +2006,18 @@ module.exports = [
       "hazardClearDC": 3,
       "villainAttacksPerRound": 0,
       "villainHitChance": 0
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "避開毒霧房並維持理智",
+        "step2": "同格發起精神對抗（差值扣精神至 💀）",
+        "step3": "逼瘋叛徒或完成淨化目標即獲勝"
+      },
+      "traitor": {
+        "step1": "散佈詛咒毒霧壓縮活動區",
+        "step2": "同格發起精神攻擊壓制低理智者",
+        "step3": "讓生存者精神歸零即獲勝"
+      }
     }
   },
   {
@@ -1892,13 +2108,25 @@ module.exports = [
     "storyTwist": "地板下的銅管突然爆出滾燙白煙，整間小屋變成密室獵場。",
     "balanceConfig": {
       "traitorBonusDice": 1,
-      "survivorGoal": 6,
+      "survivorGoal": 5,
       "survivorCheckDC": 5,
       "traitorEngageChance": 0.65,
       "mechCooldown": 1,
       "hazardClearDC": 3,
       "villainAttacksPerRound": 0,
       "villainHitChance": 0
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "集結隊友並靠近叛徒",
+        "step2": "同格發起力量戰鬥（差值扣肉體至 💀）",
+        "step3": "擊倒叛徒或完成劇本目標即獲勝"
+      },
+      "traitor": {
+        "step1": "鎖定落單或殘血生存者",
+        "step2": "同格發起力量攻擊＋施放場地機制",
+        "step3": "擊殺指定生存者數即獲勝"
+      }
     }
   },
   {
@@ -1989,6 +2217,18 @@ module.exports = [
       "hazardClearDC": 4,
       "villainAttacksPerRound": 0,
       "villainHitChance": 0
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "搶佔資源並提防身邊隊友",
+        "step2": "善用嘲諷挑釁與同格戰鬥奪取優勢",
+        "step3": "成為最後 1 位存活者獨贏"
+      },
+      "traitor": {
+        "step1": "各自為戰，沒有固定叛徒！",
+        "step2": "誰先倒下誰就出局",
+        "step3": "最後站著的人獨得勝利"
+      }
     }
   },
   {
@@ -2079,13 +2319,25 @@ module.exports = [
     "storyTwist": "祭壇周圍的黃銅符文亮起暗紅光芒，每拖一回合儀式就更難阻擋。",
     "balanceConfig": {
       "traitorBonusDice": 1,
-      "survivorGoal": 6,
+      "survivorGoal": 5,
       "survivorCheckDC": 5,
       "traitorEngageChance": 0.65,
       "mechCooldown": 2,
       "hazardClearDC": 4,
       "villainAttacksPerRound": 0,
       "villainHitChance": 0
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "按順序蒐集 2 條聖物線索",
+        "step2": "前往祭壇房間祝聖並執行驅魔",
+        "step3": "完成驅魔儀式即刻獲勝"
+      },
+      "traitor": {
+        "step1": "提前埋伏在祭壇或目標房",
+        "step2": "褻瀆儀式現場或擊倒持物者",
+        "step3": "破壞儀式或殺光生存者即獲勝"
+      }
     }
   },
   {
@@ -2189,6 +2441,18 @@ module.exports = [
       "hazardClearDC": 4,
       "villainAttacksPerRound": 0,
       "villainHitChance": 0
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "集結隊友並靠近叛徒",
+        "step2": "同格發起力量戰鬥（差值扣肉體至 💀）",
+        "step3": "擊倒叛徒或完成劇本目標即獲勝"
+      },
+      "traitor": {
+        "step1": "鎖定落單或殘血生存者",
+        "step2": "同格發起力量攻擊＋施放場地機制",
+        "step3": "擊殺指定生存者數即獲勝"
+      }
     }
   },
   {
@@ -2286,6 +2550,18 @@ module.exports = [
       "hazardClearDC": 3,
       "villainAttacksPerRound": 0,
       "villainHitChance": 0
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "避開毒霧房並維持理智",
+        "step2": "同格發起精神對抗（差值扣精神至 💀）",
+        "step3": "逼瘋叛徒或完成淨化目標即獲勝"
+      },
+      "traitor": {
+        "step1": "散佈詛咒毒霧壓縮活動區",
+        "step2": "同格發起精神攻擊壓制低理智者",
+        "step3": "讓生存者精神歸零即獲勝"
+      }
     }
   },
   {
@@ -2369,13 +2645,25 @@ module.exports = [
     "storyTwist": "小屋本身像是活過來了一樣，整間店的結構與機關同時失控！",
     "balanceConfig": {
       "traitorBonusDice": 0,
-      "survivorGoal": 6,
+      "survivorGoal": 5,
       "survivorCheckDC": 5,
       "traitorEngageChance": 0,
       "mechCooldown": 2,
       "hazardClearDC": 4,
       "villainAttacksPerRound": 2,
       "villainHitChance": 0.55
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "分工處理每 2 回合自動生成的災害",
+        "step2": "攜手救回／啟動目標節點並互相助拳",
+        "step3": "倒數歸零前完成目標全員生還"
+      },
+      "traitor": {
+        "step1": "（協力災難本：由系統 AI 驅動）",
+        "step2": "每 2 回合自動生成災害與反派追擊",
+        "step3": "若全員倒下或超時則危機獲勝"
+      }
     }
   },
   {
@@ -2473,6 +2761,18 @@ module.exports = [
       "hazardClearDC": 4,
       "villainAttacksPerRound": 0,
       "villainHitChance": 0
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "搜齊逃生關鍵線索／鑰匙",
+        "step2": "避開崩塌與鎖門衝向一樓玄關 (0,0)",
+        "step3": "帶出鑰匙或達標逃脫即獲勝"
+      },
+      "traitor": {
+        "step1": "卡死玄關或關鍵通道",
+        "step2": "發動封鎖出口／房間崩塌拖延",
+        "step3": "在全員逃脫前擊倒或拖過限時"
+      }
     }
   },
   {
@@ -2576,6 +2876,18 @@ module.exports = [
       "hazardClearDC": 3,
       "villainAttacksPerRound": 0,
       "villainHitChance": 0
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "按順序蒐集 2 條聖物線索",
+        "step2": "前往祭壇房間祝聖並執行驅魔",
+        "step3": "完成驅魔儀式即刻獲勝"
+      },
+      "traitor": {
+        "step1": "提前埋伏在祭壇或目標房",
+        "step2": "褻瀆儀式現場或擊倒持物者",
+        "step3": "破壞儀式或殺光生存者即獲勝"
+      }
     }
   },
   {
@@ -2673,6 +2985,18 @@ module.exports = [
       "hazardClearDC": 4,
       "villainAttacksPerRound": 0,
       "villainHitChance": 0
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "集結隊友並靠近叛徒",
+        "step2": "同格發起力量戰鬥（差值扣肉體至 💀）",
+        "step3": "擊倒叛徒或完成劇本目標即獲勝"
+      },
+      "traitor": {
+        "step1": "鎖定落單或殘血生存者",
+        "step2": "同格發起力量攻擊＋施放場地機制",
+        "step3": "擊殺指定生存者數即獲勝"
+      }
     }
   },
   {
@@ -2770,6 +3094,18 @@ module.exports = [
       "hazardClearDC": 4,
       "villainAttacksPerRound": 0,
       "villainHitChance": 0
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "避開毒霧房並維持理智",
+        "step2": "同格發起精神對抗（差值扣精神至 💀）",
+        "step3": "逼瘋叛徒或完成淨化目標即獲勝"
+      },
+      "traitor": {
+        "step1": "散佈詛咒毒霧壓縮活動區",
+        "step2": "同格發起精神攻擊壓制低理智者",
+        "step3": "讓生存者精神歸零即獲勝"
+      }
     }
   },
   {
@@ -2873,6 +3209,18 @@ module.exports = [
       "hazardClearDC": 4,
       "villainAttacksPerRound": 0,
       "villainHitChance": 0
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "避免被貼身接觸並隨時消毒",
+        "step2": "點「淨化/拆除」壓制層數並解鎖抗體",
+        "step3": "啟動淨化抗體或清除感染源即獲勝"
+      },
+      "traitor": {
+        "step1": "貼近健康生存者散播孢子",
+        "step2": "疊滿 4/4 層感染逼對手倒戈變節",
+        "step3": "讓生存者全數倒下或倒戈即獲勝"
+      }
     }
   },
   {
@@ -2976,6 +3324,18 @@ module.exports = [
       "hazardClearDC": 4,
       "villainAttacksPerRound": 0,
       "villainHitChance": 0
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "搜齊逃生關鍵線索／鑰匙",
+        "step2": "避開崩塌與鎖門衝向一樓玄關 (0,0)",
+        "step3": "帶出鑰匙或達標逃脫即獲勝"
+      },
+      "traitor": {
+        "step1": "卡死玄關或關鍵通道",
+        "step2": "發動封鎖出口／房間崩塌拖延",
+        "step3": "在全員逃脫前擊倒或拖過限時"
+      }
     }
   },
   {
@@ -3073,6 +3433,18 @@ module.exports = [
       "hazardClearDC": 4,
       "villainAttacksPerRound": 0,
       "villainHitChance": 0
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "按順序蒐集 2 條聖物線索",
+        "step2": "前往祭壇房間祝聖並執行驅魔",
+        "step3": "完成驅魔儀式即刻獲勝"
+      },
+      "traitor": {
+        "step1": "提前埋伏在祭壇或目標房",
+        "step2": "褻瀆儀式現場或擊倒持物者",
+        "step3": "破壞儀式或殺光生存者即獲勝"
+      }
     }
   },
   {
@@ -3176,6 +3548,18 @@ module.exports = [
       "hazardClearDC": 3,
       "villainAttacksPerRound": 0,
       "villainHitChance": 0
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "集結隊友並靠近叛徒",
+        "step2": "同格發起力量戰鬥（差值扣肉體至 💀）",
+        "step3": "擊倒叛徒或完成劇本目標即獲勝"
+      },
+      "traitor": {
+        "step1": "鎖定落單或殘血生存者",
+        "step2": "同格發起力量攻擊＋施放場地機制",
+        "step3": "擊殺指定生存者數即獲勝"
+      }
     }
   },
   {
@@ -3259,13 +3643,25 @@ module.exports = [
     "storyTwist": "小屋本身像是活過來了一樣，整間店的結構與機關同時失控！",
     "balanceConfig": {
       "traitorBonusDice": 0,
-      "survivorGoal": 6,
+      "survivorGoal": 5,
       "survivorCheckDC": 5,
       "traitorEngageChance": 0,
       "mechCooldown": 2,
       "hazardClearDC": 4,
       "villainAttacksPerRound": 2,
       "villainHitChance": 0.55
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "分工處理每 2 回合自動生成的災害",
+        "step2": "攜手救回／啟動目標節點並互相助拳",
+        "step3": "倒數歸零前完成目標全員生還"
+      },
+      "traitor": {
+        "step1": "（協力災難本：由系統 AI 驅動）",
+        "step2": "每 2 回合自動生成災害與反派追擊",
+        "step3": "若全員倒下或超時則危機獲勝"
+      }
     }
   },
   {
@@ -3350,6 +3746,18 @@ module.exports = [
       "hazardClearDC": 4,
       "villainAttacksPerRound": 0,
       "villainHitChance": 0
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "搶佔資源並提防身邊隊友",
+        "step2": "善用嘲諷挑釁與同格戰鬥奪取優勢",
+        "step3": "成為最後 1 位存活者獨贏"
+      },
+      "traitor": {
+        "step1": "各自為戰，沒有固定叛徒！",
+        "step2": "誰先倒下誰就出局",
+        "step3": "最後站著的人獨得勝利"
+      }
     }
   },
   {
@@ -3453,6 +3861,18 @@ module.exports = [
       "hazardClearDC": 3,
       "villainAttacksPerRound": 0,
       "villainHitChance": 0
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "避開毒霧房並維持理智",
+        "step2": "同格發起精神對抗（差值扣精神至 💀）",
+        "step3": "逼瘋叛徒或完成淨化目標即獲勝"
+      },
+      "traitor": {
+        "step1": "散佈詛咒毒霧壓縮活動區",
+        "step2": "同格發起精神攻擊壓制低理智者",
+        "step3": "讓生存者精神歸零即獲勝"
+      }
     }
   },
   {
@@ -3549,13 +3969,25 @@ module.exports = [
     "storyTwist": "空氣裡飄滿螢光孢子與黏膩機油，觸碰者將逐漸被同化。",
     "balanceConfig": {
       "traitorBonusDice": 1,
-      "survivorGoal": 7,
-      "survivorCheckDC": 5,
+      "survivorGoal": 6,
+      "survivorCheckDC": 4,
       "traitorEngageChance": 0.65,
       "mechCooldown": 2,
       "hazardClearDC": 4,
       "villainAttacksPerRound": 0,
       "villainHitChance": 0
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "避免被貼身接觸並隨時消毒",
+        "step2": "點「淨化/拆除」壓制層數並解鎖抗體",
+        "step3": "啟動淨化抗體或清除感染源即獲勝"
+      },
+      "traitor": {
+        "step1": "貼近健康生存者散播孢子",
+        "step2": "疊滿 4/4 層感染逼對手倒戈變節",
+        "step3": "讓生存者全數倒下或倒戈即獲勝"
+      }
     }
   },
   {
@@ -3659,6 +4091,18 @@ module.exports = [
       "hazardClearDC": 4,
       "villainAttacksPerRound": 0,
       "villainHitChance": 0
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "集結隊友並靠近叛徒",
+        "step2": "同格發起力量戰鬥（差值扣肉體至 💀）",
+        "step3": "擊倒叛徒或完成劇本目標即獲勝"
+      },
+      "traitor": {
+        "step1": "鎖定落單或殘血生存者",
+        "step2": "同格發起力量攻擊＋施放場地機制",
+        "step3": "擊殺指定生存者數即獲勝"
+      }
     }
   },
   {
@@ -3756,6 +4200,18 @@ module.exports = [
       "hazardClearDC": 3,
       "villainAttacksPerRound": 0,
       "villainHitChance": 0
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "搜齊逃生關鍵線索／鑰匙",
+        "step2": "避開崩塌與鎖門衝向一樓玄關 (0,0)",
+        "step3": "帶出鑰匙或達標逃脫即獲勝"
+      },
+      "traitor": {
+        "step1": "卡死玄關或關鍵通道",
+        "step2": "發動封鎖出口／房間崩塌拖延",
+        "step3": "在全員逃脫前擊倒或拖過限時"
+      }
     }
   },
   {
@@ -3852,13 +4308,25 @@ module.exports = [
     "storyTwist": "祭壇周圍的黃銅符文亮起暗紅光芒，每拖一回合儀式就更難阻擋。",
     "balanceConfig": {
       "traitorBonusDice": 1,
-      "survivorGoal": 6,
+      "survivorGoal": 5,
       "survivorCheckDC": 5,
       "traitorEngageChance": 0.65,
       "mechCooldown": 2,
       "hazardClearDC": 4,
       "villainAttacksPerRound": 0,
       "villainHitChance": 0
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "按順序蒐集 2 條聖物線索",
+        "step2": "前往祭壇房間祝聖並執行驅魔",
+        "step3": "完成驅魔儀式即刻獲勝"
+      },
+      "traitor": {
+        "step1": "提前埋伏在祭壇或目標房",
+        "step2": "褻瀆儀式現場或擊倒持物者",
+        "step3": "破壞儀式或殺光生存者即獲勝"
+      }
     }
   },
   {
@@ -3962,6 +4430,18 @@ module.exports = [
       "hazardClearDC": 3,
       "villainAttacksPerRound": 0,
       "villainHitChance": 0
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "避開毒霧房並維持理智",
+        "step2": "同格發起精神對抗（差值扣精神至 💀）",
+        "step3": "逼瘋叛徒或完成淨化目標即獲勝"
+      },
+      "traitor": {
+        "step1": "散佈詛咒毒霧壓縮活動區",
+        "step2": "同格發起精神攻擊壓制低理智者",
+        "step3": "讓生存者精神歸零即獲勝"
+      }
     }
   },
   {
@@ -4052,6 +4532,18 @@ module.exports = [
       "hazardClearDC": 4,
       "villainAttacksPerRound": 2,
       "villainHitChance": 0.75
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "分工處理每 2 回合自動生成的災害",
+        "step2": "攜手救回／啟動目標節點並互相助拳",
+        "step3": "倒數歸零前完成目標全員生還"
+      },
+      "traitor": {
+        "step1": "（協力災難本：由系統 AI 驅動）",
+        "step2": "每 2 回合自動生成災害與反派追擊",
+        "step3": "若全員倒下或超時則危機獲勝"
+      }
     }
   },
   {
@@ -4149,6 +4641,18 @@ module.exports = [
       "hazardClearDC": 3,
       "villainAttacksPerRound": 0,
       "villainHitChance": 0
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "集結隊友並靠近叛徒",
+        "step2": "同格發起力量戰鬥（差值扣肉體至 💀）",
+        "step3": "擊倒叛徒或完成劇本目標即獲勝"
+      },
+      "traitor": {
+        "step1": "鎖定落單或殘血生存者",
+        "step2": "同格發起力量攻擊＋施放場地機制",
+        "step3": "擊殺指定生存者數即獲勝"
+      }
     }
   },
   {
@@ -4252,6 +4756,18 @@ module.exports = [
       "hazardClearDC": 3,
       "villainAttacksPerRound": 0,
       "villainHitChance": 0
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "避免被貼身接觸並隨時消毒",
+        "step2": "點「淨化/拆除」壓制層數並解鎖抗體",
+        "step3": "啟動淨化抗體或清除感染源即獲勝"
+      },
+      "traitor": {
+        "step1": "貼近健康生存者散播孢子",
+        "step2": "疊滿 4/4 層感染逼對手倒戈變節",
+        "step3": "讓生存者全數倒下或倒戈即獲勝"
+      }
     }
   },
   {
@@ -4355,6 +4871,18 @@ module.exports = [
       "hazardClearDC": 3,
       "villainAttacksPerRound": 0,
       "villainHitChance": 0
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "搜齊逃生關鍵線索／鑰匙",
+        "step2": "避開崩塌與鎖門衝向一樓玄關 (0,0)",
+        "step3": "帶出鑰匙或達標逃脫即獲勝"
+      },
+      "traitor": {
+        "step1": "卡死玄關或關鍵通道",
+        "step2": "發動封鎖出口／房間崩塌拖延",
+        "step3": "在全員逃脫前擊倒或拖過限時"
+      }
     }
   },
   {
@@ -4439,6 +4967,18 @@ module.exports = [
       "hazardClearDC": 4,
       "villainAttacksPerRound": 0,
       "villainHitChance": 0
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "搶佔資源並提防身邊隊友",
+        "step2": "善用嘲諷挑釁與同格戰鬥奪取優勢",
+        "step3": "成為最後 1 位存活者獨贏"
+      },
+      "traitor": {
+        "step1": "各自為戰，沒有固定叛徒！",
+        "step2": "誰先倒下誰就出局",
+        "step3": "最後站著的人獨得勝利"
+      }
     }
   },
   {
@@ -4542,6 +5082,18 @@ module.exports = [
       "hazardClearDC": 3,
       "villainAttacksPerRound": 0,
       "villainHitChance": 0
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "避開毒霧房並維持理智",
+        "step2": "同格發起精神對抗（差值扣精神至 💀）",
+        "step3": "逼瘋叛徒或完成淨化目標即獲勝"
+      },
+      "traitor": {
+        "step1": "散佈詛咒毒霧壓縮活動區",
+        "step2": "同格發起精神攻擊壓制低理智者",
+        "step3": "讓生存者精神歸零即獲勝"
+      }
     }
   },
   {
@@ -4638,13 +5190,25 @@ module.exports = [
     "storyTwist": "大門外的街道消失在濃霧中，齒輪門栓發出刺耳的閉鎖聲。",
     "balanceConfig": {
       "traitorBonusDice": 1,
-      "survivorGoal": 7,
-      "survivorCheckDC": 5,
+      "survivorGoal": 6,
+      "survivorCheckDC": 4,
       "traitorEngageChance": 0.65,
       "mechCooldown": 2,
       "hazardClearDC": 4,
       "villainAttacksPerRound": 0,
       "villainHitChance": 0
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "搜齊逃生關鍵線索／鑰匙",
+        "step2": "避開崩塌與鎖門衝向一樓玄關 (0,0)",
+        "step3": "帶出鑰匙或達標逃脫即獲勝"
+      },
+      "traitor": {
+        "step1": "卡死玄關或關鍵通道",
+        "step2": "發動封鎖出口／房間崩塌拖延",
+        "step3": "在全員逃脫前擊倒或拖過限時"
+      }
     }
   },
   {
@@ -4742,6 +5306,18 @@ module.exports = [
       "hazardClearDC": 4,
       "villainAttacksPerRound": 0,
       "villainHitChance": 0
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "按順序蒐集 2 條聖物線索",
+        "step2": "前往祭壇房間祝聖並執行驅魔",
+        "step3": "完成驅魔儀式即刻獲勝"
+      },
+      "traitor": {
+        "step1": "提前埋伏在祭壇或目標房",
+        "step2": "褻瀆儀式現場或擊倒持物者",
+        "step3": "破壞儀式或殺光生存者即獲勝"
+      }
     }
   },
   {
@@ -4832,6 +5408,18 @@ module.exports = [
       "hazardClearDC": 4,
       "villainAttacksPerRound": 2,
       "villainHitChance": 0.75
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "分工處理每 2 回合自動生成的災害",
+        "step2": "攜手救回／啟動目標節點並互相助拳",
+        "step3": "倒數歸零前完成目標全員生還"
+      },
+      "traitor": {
+        "step1": "（協力災難本：由系統 AI 驅動）",
+        "step2": "每 2 回合自動生成災害與反派追擊",
+        "step3": "若全員倒下或超時則危機獲勝"
+      }
     }
   },
   {
@@ -4935,6 +5523,18 @@ module.exports = [
       "hazardClearDC": 4,
       "villainAttacksPerRound": 0,
       "villainHitChance": 0
+    },
+    "stepGuide": {
+      "survivor": {
+        "step1": "避免被貼身接觸並隨時消毒",
+        "step2": "點「淨化/拆除」壓制層數並解鎖抗體",
+        "step3": "啟動淨化抗體或清除感染源即獲勝"
+      },
+      "traitor": {
+        "step1": "貼近健康生存者散播孢子",
+        "step2": "疊滿 4/4 層感染逼對手倒戈變節",
+        "step3": "讓生存者全數倒下或倒戈即獲勝"
+      }
     }
   }
 ];

@@ -1335,6 +1335,7 @@ function renderGame() {
   renderCurrentRoom();
   renderPendingTileModal();
   if (typeof renderQuickActionBar === 'function') renderQuickActionBar();
+  if (typeof renderHauntStepHud === "function") renderHauntStepHud();
   renderMyPanel();
   renderParty();
   renderManual();
@@ -1612,10 +1613,48 @@ function renderQuickActionBar() {
       btns.push(`<button type="button" class="btn small secondary qab-btn" onclick="window.clearCurrentHazard()">✨ 淨化/拆觸手/破鎖</button>`);
     }
   }
+  btns.push(`<button type="button" class="btn small secondary qab-btn" onclick="window.triggerTaunt()">🗣️ 嘲諷挑釁</button>`);
+  btns.push(`<button type="button" class="btn small secondary qab-btn" onclick="window.triggerAssist()">🤝 協作助拳</button>`);
   if (btns.length === 0) {
     bar.classList.add('hidden');
     return;
   }
   bar.innerHTML = btns.join('');
   bar.classList.remove('hidden');
+}
+
+
+// v5.0 Discord 高互動 P2P 指令：嘲諷挑釁與協作助拳
+window.triggerTaunt = function () {
+  if (!state || state.phase !== 'haunt') return;
+  socket.emit('p2p:taunt', {}, (res) => { if (res && !res.ok && res.error) alert(res.error); });
+};
+window.triggerAssist = function () {
+  if (!state || state.phase !== 'haunt') return;
+  socket.emit('p2p:assist', {}, (res) => { if (res && !res.ok && res.error) alert(res.error); });
+};
+
+// v5.0 三秒看懂版：三步目標 HUD 橫幅
+function renderHauntStepHud() {
+  const el = document.getElementById('haunt-step-hud');
+  if (!el) return;
+  if (!state || state.phase !== 'haunt' || !state.hauntSummary || !state.hauntSummary.stepGuide) {
+    el.classList.add('hidden');
+    el.innerHTML = '';
+    return;
+  }
+  const hs = state.hauntSummary;
+  const me = getMe();
+  const isT = !hs.coop && !hs.ffa && me && (hs.traitorPlayerId === me.playerId || me.convertedToTraitor);
+  const g = isT ? hs.stepGuide.traitor : hs.stepGuide.survivor;
+  if (!g) { el.classList.add('hidden'); return; }
+  el.innerHTML = `
+    <div class="hud-step-title">${hs.pluginModeBadge ? hs.pluginModeBadge + ' ｜ ' : ''}🎯 三秒看懂目前目標（${isT ? '叛徒' : '生存者'}）</div>
+    <div class="hud-step-row">
+      <span class="hud-pill s1"><b>① 目前：</b>${g.step1}</span>
+      <span class="hud-pill s2"><b>② 觸發：</b>${g.step2}</span>
+      <span class="hud-pill s3"><b>③ 獲勝：</b>${g.step3}</span>
+    </div>
+  `;
+  el.classList.remove('hidden');
 }

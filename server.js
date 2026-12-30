@@ -828,6 +828,7 @@ function triggerHaunt(room, triggeringPlayer, forcedHauntId = null, triggerMeta 
     specialMechanicDesc: hauntDef.specialMechanicDesc || '',
     balanceConfig: (typeof hauntDef !== 'undefined' ? hauntDef.balanceConfig : (typeof hDef !== 'undefined' ? hDef.balanceConfig : null)) || null,
     survivorGoal: ((typeof hauntDef !== 'undefined' && hauntDef.balanceConfig && hauntDef.balanceConfig.survivorGoal != null) ? hauntDef.balanceConfig.survivorGoal : undefined) ?? ((typeof hDef !== 'undefined' && hDef.balanceConfig && hDef.balanceConfig.survivorGoal != null) ? hDef.balanceConfig.survivorGoal : 5),
+    stepGuide: (typeof hauntDef !== 'undefined' ? hauntDef.stepGuide : (typeof hDef !== 'undefined' ? hDef.stepGuide : null)) || null,
     survivorCheckDC: ((typeof hauntDef !== 'undefined' && hauntDef.balanceConfig && hauntDef.balanceConfig.survivorCheckDC != null) ? hauntDef.balanceConfig.survivorCheckDC : undefined) ?? 4,
     traitorBonusDice: ((typeof hauntDef !== 'undefined' && hauntDef.balanceConfig && hauntDef.balanceConfig.traitorBonusDice != null) ? hauntDef.balanceConfig.traitorBonusDice : undefined) ?? 1,
     villainAttacksPerRound: ((typeof hauntDef !== 'undefined' && hauntDef.balanceConfig && hauntDef.balanceConfig.villainAttacksPerRound != null) ? hauntDef.balanceConfig.villainAttacksPerRound : undefined) ?? 2,
@@ -1310,6 +1311,7 @@ function buildStateForPlayer(room, playerId) {
       mechanicUsedThisRound: Boolean(room.haunt.mechanicUsedRound >= 0 && (room.round - room.haunt.mechanicUsedRound) < ((room.haunt.balanceConfig && room.haunt.balanceConfig.mechCooldown) || 2)),
       pluginModeBadge: (getPlugin(room.haunt.id) || {}).modeBadge || '',
       pluginSummary: (getPlugin(room.haunt.id) || {}).summary || '',
+      stepGuide: (room.haunt && room.haunt.stepGuide) || null,
       pluginState: room.hauntState || null,
       mechanicCooldownLeft: (room.haunt.mechanicUsedRound >= 0 && (room.round - room.haunt.mechanicUsedRound) < ((room.haunt.balanceConfig && room.haunt.balanceConfig.mechCooldown) || 2)) ? (((room.haunt.balanceConfig && room.haunt.balanceConfig.mechCooldown) || 2) - (room.round - room.haunt.mechanicUsedRound)) : 0,
       survivorTargets: (room.haunt.survivorTargets || []).map((t) => ({ ...t, ...getLiveTargetPos(room, t) })),
@@ -2553,6 +2555,41 @@ io.on('connection', (socket) => {
     }
     broadcastRoom(room);
     if (cb) cb(res || { ok: true });
+  });
+
+  // v5.0 逼朋友開麥互動：嘲諷挑釁 (p2p:taunt) 與 協作助拳 (p2p:assist)
+  socket.on('p2p:taunt', (_payload, cb) => {
+    const ctx = findPlayerContext(socket.id);
+    if (!ctx || ctx.room.phase !== 'haunt') return cb && cb({ ok: false, error: '目前不在劇本階段。' });
+    const { room, player } = ctx;
+    if (player.lastTauntRound === room.round) return cb && cb({ ok: false, error: '本回合已經嘲諷過了！' });
+    const foes = room.players.filter((o) => o.alive !== false && o.playerId !== player.playerId && o.floor === player.floor);
+    if (!foes.length) return cb && cb({ ok: false, error: '同一樓層沒有其他玩家可挑釁！' });
+    const target = foes[0];
+    player.lastTauntRound = room.round;
+    applyTrackDelta(target, 'sanity', -1);
+    const msg = `🗣️【全場挑釁！】「${player.name}」拍桌怒嗆「${target.name}」：敢不敢過來單挑？！（${target.name} 士氣動搖，精神 -1）`;
+    addLog(room, msg, 'haunt');
+    checkHauntWin(room);
+    broadcastRoom(room);
+    if (cb) cb({ ok: true, message: msg });
+  });
+
+  socket.on('p2p:assist', (_payload, cb) => {
+    const ctx = findPlayerContext(socket.id);
+    if (!ctx || ctx.room.phase !== 'haunt') return cb && cb({ ok: false, error: '目前不在劇本階段。' });
+    const { room, player } = ctx;
+    if (player.lastAssistRound === room.round) return cb && cb({ ok: false, error: '本回合已經助拳過了！' });
+    const allies = room.players.filter((o) => o.alive !== false && o.playerId !== player.playerId && o.floor === player.floor);
+    if (!allies.length) return cb && cb({ ok: false, error: '同一樓層沒有隊友可助拳！' });
+    const ally = allies[0];
+    player.lastAssistRound = room.round;
+    ally.cardDiceBonus = ally.cardDiceBonus || { speed: 0, might: 0, sanity: 0, knowledge: 0, all: 0 };
+    ally.cardDiceBonus.all = Math.min(4, (ally.cardDiceBonus.all || 0) + 1);
+    const msg = `🤝【協作助拳！】「${player.name}」替「${ally.name}」吶喊打氣！${ally.name} 獲得全檢定 +1 骰！`;
+    addLog(room, msg, 'stat');
+    broadcastRoom(room);
+    if (cb) cb({ ok: true, message: msg });
   });
 
   socket.on('game:endTurn', (_payload, cb) => {
