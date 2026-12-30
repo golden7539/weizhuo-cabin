@@ -497,6 +497,100 @@ function executeTraitorRangedAttack(room, traitor, targetPlayerId) {
   return { ok: true, passed, total: roll.total, target: targetNum, targetName: target.name };
 }
 
+// ===== v3.0 原版《山中小屋》同格對抗戰鬥系統（差值無上限） =====
+function isCombatHostile(room, aId, bId) {
+  if (!room.haunt || aId === bId) return false;
+  if (room.haunt.ffa) return true;
+  if (room.haunt.coop) return false;
+  const tId = room.haunt.traitorPlayerId;
+  const aIsTraitor = aId === tId || (room.npcs || []).some((n) => n.instanceId === aId && n.owner === 'traitor');
+  const bIsTraitor = bId === tId || (room.npcs || []).some((n) => n.instanceId === bId && n.owner === 'traitor');
+  return aIsTraitor !== bIsTraitor;
+}
+
+function getCombatActor(room, id, kind) {
+  if (kind === 'npc') {
+    const n = (room.npcs || []).find((x) => x.instanceId === id);
+    if (!n || n.hp <= 0) return null;
+    return { kind: 'npc', id: n.instanceId, name: `${n.avatar}${n.name}`, ref: n, floor: n.floor, x: n.x, y: n.y, isBot: true };
+  }
+  const p = room.players.find((x) => x.playerId === id);
+  if (!p || p.alive === false) return null;
+  return { kind: 'player', id: p.playerId, name: p.name, ref: p, floor: p.floor, x: p.x, y: p.y, isBot: Boolean(p.isBot) };
+}
+
+function getActorCombatDice(room, actor, stat) {
+  if (actor.kind === 'npc') {
+    return Math.max(1, Math.min(8, Number(actor.ref[stat] || actor.ref.power) || 3));
+  }
+  const p = actor.ref;
+  const ch = CHARACTERS.find((c) => c.id === p.characterId);
+  const st = getCharStats(ch, p.variant);
+  const base = st ? st[stat].track[p.statsIndex[stat] ?? 3] : 3;
+  const cardBonus = getPlayerDiceBonus(p, stat);
+  const isTraitor = room.haunt && !room.haunt.coop && !room.haunt.ffa && room.haunt.traitorPlayerId === p.playerId;
+  const fam = room.haunt && room.haunt.hauntFamily;
+  const traitBonus = (isTraitor && (fam === 'hunt_combat' || fam === 'sanity_duel')) ? 2 : 0;
+  return Math.max(1, Math.min(8, base + cardBonus + traitBonus));
+}
+
+function resolvePendingCombat(room) {
+  const c = room.pendingCombat;
+  if (!c) return;
+  const att = c.attacker;
+  const def = c.defender;
+  const diff = Math.abs(att.total - def.total); // 原版無上限差值傷害
+  const poolName = c.pool === 'mental' ? '精神' : '肉體';
+  c.diff = diff;
+
+  if (diff === 0) {
+    addLog(room, `⚖️【對抗平手】「${att.name}」(${att.total}) vs 「${def.name}」(${def.total}) 戰平，雙方皆未受傷！`, 'dice');
+    room.pendingCombat = null;
+    return;
+  }
+
+  const loserSide = att.total > def.total ? def : att;
+  const winnerSide = att.total > def.total ? att : def;
+  addLog(
+    room,
+    `💥【對抗結算】「${winnerSide.name}」(${winnerSide.total}) 擊敗「${loserSide.name}」(${loserSide.total})！差值 ${diff} → 「${loserSide.name}」承受 ${poolName} -${diff} 刻度傷害！`,
+    'haunt'
+  );
+
+  if (loserSide.kind === 'npc') {
+    const npc = (room.npcs || []).find((n) => n.instanceId === loserSide.id);
+    if (npc) {
+      npc.hp = Math.max(0, npc.hp - Math.max(1, Math.ceil(diff / 2)));
+      addLog(room, `🩸 ${npc.avatar}${npc.name} HP 剩餘 ${npc.hp}/${npc.maxHp}${npc.hp <= 0 ? '（已被擊倒！）' : ''}`, 'npc');
+    }
+  } else {
+    const lp = room.players.find((p) => p.playerId === loserSide.id);
+    if (lp) {
+      queueStatChoice(room, lp, c.pool, -diff, `對抗戰敗（${winnerSide.name}）`);
+    }
+  }
+  room.pendingCombat = null;
+  checkHauntWinConditions(room);
+}
+
+function getSameTileEnemies(room, player) {
+  if (room.phase !== 'haunt' || !room.haunt || player.alive === false) return [];
+  const list = [];
+  for (const other of room.players) {
+    if (other.playerId === player.playerId || other.alive === false) continue;
+    if (other.floor === player.floor && other.x === player.x && other.y === player.y && isCombatHostile(room, player.playerId, other.playerId)) {
+      list.push({ id: other.playerId, kind: 'player', name: other.name });
+    }
+  }
+  for (const npc of (room.npcs || [])) {
+    if (npc.hp <= 0 || npc.owner !== 'traitor') continue;
+    if (npc.floor === player.floor && npc.x === player.x && npc.y === player.y && isCombatHostile(room, player.playerId, npc.instanceId)) {
+      list.push({ id: npc.instanceId, kind: 'npc', name: `${npc.avatar}${npc.name}` });
+    }
+  }
+  return list;
+}
+
 function executeFfaAttack(room, attacker, targetPlayerId) {
   if (room.phase !== 'haunt' || !room.haunt || !room.haunt.ffa) return { ok: false, error: '目前不是互相殘殺劇本。' };
   if (attacker.alive === false) return { ok: false, error: '你已陣亡，無法攻擊。' };
@@ -715,6 +809,9 @@ function triggerHaunt(room, triggeringPlayer, forcedHauntId = null, triggerMeta 
     triggerText: hauntDef.triggerText,
     coop: isCoop,
     ffa: isFfa,
+    hauntFamily: hauntDef.hauntFamily || (isCoop ? 'coop_crisis' : isFfa ? 'free_for_all' : 'hunt_combat'),
+    hauntFamilyLabel: hauntDef.hauntFamilyLabel || (isCoop ? '🤝 協力災難本' : isFfa ? '⚔️ 互相殘殺本' : '🐺 獵殺肉搏本'),
+    combatType: hauntDef.combatType || 'physical',
     phaseConfig: pc,
     traitorPlayerId: (isCoop || isFfa) ? null : triggeringPlayer.playerId,
     traitorPlayerName: (isCoop || isFfa) ? null : triggeringPlayer.name,
@@ -1054,6 +1151,9 @@ function buildStateForPlayer(room, playerId) {
       triggerText: hauntDef.triggerText,
       coop: Boolean(room.haunt.coop),
       ffa: Boolean(room.haunt.ffa),
+      hauntFamily: room.haunt.hauntFamily || null,
+      hauntFamilyLabel: room.haunt.hauntFamilyLabel || null,
+      combatType: room.haunt.combatType || 'physical',
       isTraitor: room.haunt.coop ? false : isTraitor,
       guide: (room.haunt.coop || !isTraitor) ? hauntDef.survivorGuide : hauntDef.traitorGuide
     };
@@ -1091,6 +1191,7 @@ function buildStateForPlayer(room, playerId) {
     omenCount: room.omenCount,
     remainingRoomsCount: room.roomDeck.length,
     pendingTile: pendingTileView,
+    pendingCombat: room.pendingCombat || null,
     players: room.players.map((p) => {
       const isMe = p.playerId === playerId;
       const statsHidden = Boolean(p.hideStats && !isMe);
@@ -1127,6 +1228,7 @@ function buildStateForPlayer(room, playerId) {
         cardCount: p.cards.length,
         movesLeft: p.movesLeft,
         activeTargetLabel: (isMe && room.phase === 'haunt') ? ((findMatchingTargetAtPlayer(room, p) || {}).label || null) : null,
+        sameTileEnemies: isMe ? getSameTileEnemies(room, p) : [],
         usedSpecials: p.usedSpecials || [],
         alive: p.alive,
         isTraitor: isHaunt && room.haunt ? room.haunt.traitorPlayerId === p.playerId : false
@@ -1314,6 +1416,7 @@ function runSingleVillainNpcTurn(room, npc) {
 
 function advanceTurn(room) {
   if (room.pendingTile || room.turnOrder.length === 0) return;
+  room.turnAttacks = {};
   const prevRound = room.round;
   let guard = 0;
   do {
@@ -2073,6 +2176,102 @@ io.on('connection', (socket) => {
     });
     broadcastRoom(ctx.room);
     scheduleBotTurn(ctx.room);
+  });
+
+
+  socket.on('combat:initiate', ({ targetId, targetKind, combatType }, cb) => {
+    const ctx = findPlayerContext(socket.id);
+    if (!ctx || ctx.room.phase !== 'haunt' || !ctx.room.haunt) {
+      if (cb) cb({ ok: false, error: '目前不是作祟階段，無法發起對抗戰鬥。' });
+      return;
+    }
+    const { room, player } = ctx;
+    if (room.pendingCombat) {
+      if (cb) cb({ ok: false, error: '場上已有一場戰鬥進行中！' });
+      return;
+    }
+    room.turnAttacks = room.turnAttacks || {};
+    if ((room.turnAttacks[player.playerId] || 0) >= 1) {
+      if (cb) cb({ ok: false, error: '你這一回合已經發起過一次戰鬥了！' });
+      return;
+    }
+    const attActor = getCombatActor(room, player.playerId, 'player');
+    const defActor = getCombatActor(room, targetId, targetKind || 'player');
+    if (!attActor || !defActor) {
+      if (cb) cb({ ok: false, error: '找不到有效的戰鬥目標。' });
+      return;
+    }
+    if (attActor.floor !== defActor.floor || attActor.x !== defActor.x || attActor.y !== defActor.y) {
+      if (cb) cb({ ok: false, error: '必須與目標站在同一格才能直接發起戰鬥！' });
+      return;
+    }
+    if (!isCombatHostile(room, attActor.id, defActor.id)) {
+      if (cb) cb({ ok: false, error: '無法攻擊友方隊友！' });
+      return;
+    }
+
+    const type = combatType === 'mental' ? 'mental' : 'physical';
+    const stat = type === 'mental' ? 'sanity' : 'might';
+    const pool = type === 'mental' ? 'mental' : 'physical';
+    const typeLabel = type === 'mental' ? '精神攻擊' : '力量戰鬥';
+    const attDice = getActorCombatDice(room, attActor, stat);
+    const attRoll = rollBetrayalDice(attDice);
+
+    room.turnAttacks[player.playerId] = (room.turnAttacks[player.playerId] || 0) + 1;
+    room.lastDice = { playerName: attActor.name, reason: `【${typeLabel} → ${defActor.name}】攻方（${attDice} 顆）`, ...attRoll, time: Date.now() };
+    addLog(room, `⚔️「${attActor.name}」向「${defActor.name}」發起【${typeLabel}】，擲出 [${attRoll.results.join(', ')}] ＝ ${attRoll.total} 點！`, 'haunt');
+
+    room.pendingCombat = {
+      id: `cb_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      combatType: type,
+      typeLabel,
+      stat,
+      pool,
+      phase: 'awaiting_defender_roll',
+      attacker: { kind: attActor.kind, id: attActor.id, name: attActor.name, dice: attDice, results: attRoll.results, total: attRoll.total, isBot: attActor.isBot },
+      defender: { kind: defActor.kind, id: defActor.id, name: defActor.name, dice: getActorCombatDice(room, defActor, stat), results: null, total: null, isBot: defActor.isBot }
+    };
+
+    if (cb) cb({ ok: true });
+    broadcastRoom(room);
+
+    // 若守方為電腦或 NPC，自動延遲擲防禦骰並結算
+    if (defActor.isBot) {
+      const combatId = room.pendingCombat.id;
+      setTimeout(() => {
+        if (!room.pendingCombat || room.pendingCombat.id !== combatId) return;
+        const dRoll = rollBetrayalDice(room.pendingCombat.defender.dice);
+        room.pendingCombat.defender.results = dRoll.results;
+        room.pendingCombat.defender.total = dRoll.total;
+        room.lastDice = { playerName: defActor.name, reason: `【${typeLabel}防禦】守方（${room.pendingCombat.defender.dice} 顆）`, ...dRoll, time: Date.now() };
+        addLog(room, `🛡️「${defActor.name}」防禦擲出 [${dRoll.results.join(', ')}] ＝ ${dRoll.total} 點！`, 'dice');
+        resolvePendingCombat(room);
+        broadcastRoom(room);
+      }, 650);
+    }
+  });
+
+  socket.on('combat:rollDefender', ({ combatId }, cb) => {
+    const ctx = findPlayerContext(socket.id);
+    if (!ctx) return;
+    const { room, player } = ctx;
+    const c = room.pendingCombat;
+    if (!c || (combatId && c.id !== combatId) || c.phase !== 'awaiting_defender_roll') {
+      if (cb) cb({ ok: false, error: '目前沒有待防禦的戰鬥。' });
+      return;
+    }
+    if (c.defender.kind === 'player' && c.defender.id !== player.playerId) {
+      if (cb) cb({ ok: false, error: '只有被攻擊的守方可以擲防禦骰！' });
+      return;
+    }
+    const dRoll = rollBetrayalDice(c.defender.dice);
+    c.defender.results = dRoll.results;
+    c.defender.total = dRoll.total;
+    room.lastDice = { playerName: c.defender.name, reason: `【${c.typeLabel}防禦】守方（${c.defender.dice} 顆）`, ...dRoll, time: Date.now() };
+    addLog(room, `🛡️「${c.defender.name}」親自防禦擲出 [${dRoll.results.join(', ')}] ＝ ${dRoll.total} 點！`, 'dice');
+    resolvePendingCombat(room);
+    if (cb) cb({ ok: true });
+    broadcastRoom(room);
   });
 
   socket.on('haunt:attemptObjective', (_payload, cb) => {

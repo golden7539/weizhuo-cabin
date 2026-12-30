@@ -174,7 +174,7 @@ module.exports = [
   {
     id: 'p6',
     image: 'images/characters/p6.jpg',
-    name: '右手靜',
+    name: '強運靜',
     roleTag: '[特色待補]',
     avatar: '✋',
     color: '#f1c40f',

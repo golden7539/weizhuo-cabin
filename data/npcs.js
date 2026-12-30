@@ -25,14 +25,14 @@ module.exports = {
   "shop_dog": {
     "id": "shop_dog",
     "image": "images/npcs/shop_dog.jpg",
-    "name": "鎮店小比熊「年糕」",
+    "name": "鎮店小犬「年糕」",
     "avatar": "🐶",
     "owner": "system",
     "speed": 5,
     "power": 2,
     "hp": 3,
     "maxHp": 3,
-    "description": "店裡最可愛的白色毛球比熊犬！喜歡戴著銅製護目鏡趴在遊戲地圖中間討摸摸。",
+    "description": "店裡最可愛的白色毛球小狗！喜歡戴著銅製護目鏡趴在遊戲地圖中間討摸摸。",
     "quotes": [
       "「汪！（一臉無辜地把你的骰子叼進沙發底下）」",
       "「（蓬鬆的白毛蹭了蹭你的腳，理智感覺回滿了）」",

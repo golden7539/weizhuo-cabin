@@ -675,6 +675,7 @@ function renderMyPanel() {
     }
   }
   if (typeof renderDicePromptModal === 'function') renderDicePromptModal(me);
+  if (typeof renderCombatModal === 'function') renderCombatModal(me);
   if (typeof renderStatChoiceModal === 'function') renderStatChoiceModal(me);
 
   // 物品欄：可點擊檢視所有已拿到的道具 / 預兆 / 事件卡效果
@@ -862,7 +863,7 @@ function renderManual() {
 
   box.className = `manual-box ${roleCls}`;
   box.innerHTML = `
-    <span class="manual-badge ${roleCls}">${badgeText}</span>
+    <span class="manual-badge ${roleCls}">${badgeText}</span>${hs && hs.hauntFamilyLabel ? ` <span class="mini-badge turn" style="margin-left:4px">${hs.hauntFamilyLabel}</span>` : ''}
     <h3>${m.title}</h3>
     ${hs ? `<p class="tiny" style="color:#f2ca74;margin:4px 0">觸發來源：${hs.triggeredByRoomName || '-'} × ${hs.triggeredByOmenName || '-'}</p>` : ''}
     <p class="tiny muted" style="margin:6px 0">${m.triggerText}</p>
@@ -975,6 +976,7 @@ function renderManual() {
     }
     const targetMount = box.querySelector('.haunt-progress-box') || box;
     targetMount.appendChild(pBox);
+    if (typeof renderSameTileCombatButtons === 'function') renderSameTileCombatButtons(targetMount, meNow);
 
     const strikeBtn = $('btn-phase2-strike');
     if (strikeBtn) {
@@ -1458,4 +1460,56 @@ function playDiceRollAnimation(diceObj) {
       }, 950);
     }
   }, 65);
+}
+
+
+// v3.0 同格對抗戰鬥彈窗與按鈕
+function renderCombatModal(me) {
+  const modal = $('combat-modal');
+  if (!modal) return;
+  const c = state && state.pendingCombat;
+  if (!c || c.phase !== 'awaiting_defender_roll') {
+    modal.classList.add('hidden');
+    return;
+  }
+  const isDefender = me && c.defender.kind === 'player' && c.defender.id === me.playerId;
+  $('cb-title').textContent = `⚔️ ${c.typeLabel || '同格對抗'}`;
+  $('cb-desc').innerHTML = `<strong>${c.attacker.name}</strong> 擲出 [${c.attacker.results.join(', ')}] ＝ <strong>${c.attacker.total}</strong> 點<br />正在攻擊 <strong>${c.defender.name}</strong>（${c.defender.dice} 顆防禦骰）<br /><span class="tiny muted">敗方自選扣除差值 |攻−守| 格刻度至 💀</span>`;
+  const btn = $('btn-cb-defend');
+  if (isDefender) {
+    btn.classList.remove('hidden');
+    btn.disabled = false;
+    btn.onclick = () => {
+      btn.disabled = true;
+      audio && audio.playDice();
+      socket.emit('combat:rollDefender', { combatId: c.id }, (res) => {
+        if (res && !res.ok) alert(res.error || '無法防禦');
+      });
+    };
+  } else {
+    btn.classList.add('hidden');
+  }
+  modal.classList.remove('hidden');
+}
+
+function renderSameTileCombatButtons(mountEl, me) {
+  if (!mountEl || !me || !Array.isArray(me.sameTileEnemies) || me.sameTileEnemies.length === 0) return;
+  const wrap = document.createElement('div');
+  wrap.className = 'phase2-panel';
+  wrap.innerHTML = `<div class="tiny" style="color:#ff8787;margin-bottom:4px"><strong>⚔️ 同格敵人（免儀式直接對抗・差值無上限）：</strong></div>` +
+    `<div class="ranged-target-list">` +
+    me.sameTileEnemies.map((e) =>
+      `<button type="button" class="btn btn-xs btn-danger cb-init-btn" data-tid="${e.id}" data-tkind="${e.kind}" data-ctype="physical">💪 力量戰 ${e.name}</button>` +
+      `<button type="button" class="btn btn-xs btn-secondary cb-init-btn" data-tid="${e.id}" data-tkind="${e.kind}" data-ctype="mental">🌀 精神戰 ${e.name}</button>`
+    ).join('') +
+    `</div>`;
+  wrap.querySelectorAll('.cb-init-btn').forEach((b) => {
+    b.addEventListener('click', () => {
+      audio && audio.playDice();
+      socket.emit('combat:initiate', { targetId: b.dataset.tid, targetKind: b.dataset.tkind, combatType: b.dataset.ctype }, (res) => {
+        if (res && !res.ok && $('obj-msg')) $('obj-msg').textContent = res.error || '';
+      });
+    });
+  });
+  mountEl.appendChild(wrap);
 }
