@@ -654,33 +654,7 @@ function renderMyPanel() {
     </div>
   `;
 
-  const statNames = { speed: '速度', might: '力量', sanity: '理智', knowledge: '知識' };
-  $('my-stats').innerHTML = '';
-  ['speed', 'might', 'sanity', 'knowledge'].forEach((k) => {
-    const info = me.statTracks && me.statTracks[k];
-    const val = info ? (info.current === 0 ? '💀' : info.value) : (me.statValues ? me.statValues[k] : 0);
-    const bonus = info ? info.bonusDice : 0;
-    const row = document.createElement('div');
-    row.className = 'stat-track-row';
-    let trackHtml = '';
-    if (info && Array.isArray(info.track)) {
-      trackHtml = `<div class="track-notches">${info.track.map((n, idx) => {
-        const isSkull = idx === 0;
-        const isStart = idx === info.start;
-        const isCur = idx === info.current;
-        const cls = ['track-notch', isSkull ? 'skull' : '', isStart ? 'start' : '', isCur ? 'active' : ''].filter(Boolean).join(' ');
-        return `<span class="${cls}" title="刻度 ${idx}${isStart ? '（初始）' : ''}${isSkull ? '（死亡）' : ''}">${isSkull ? '💀' : n}</span>`;
-      }).join('')}</div>`;
-    }
-    row.innerHTML = `
-      <div class="stat-track-head">
-        <span>${statNames[k]} ${bonus !== 0 ? `<em class="dice-bonus-pill">${bonus > 0 ? '+' : ''}${bonus}骰</em>` : ''}</span>
-        <strong class="stat-val-big ${val === '💀' ? 'dead' : ''}">${val}</strong>
-      </div>
-      ${trackHtml}
-    `;
-    $('my-stats').appendChild(row);
-  });
+  $('my-stats').innerHTML = buildStatTrackListHtml(me, false);
   if (typeof renderStatChoiceModal === 'function') renderStatChoiceModal(me);
 
   // 物品欄：可點擊檢視所有已拿到的道具 / 預兆 / 事件卡效果
@@ -739,6 +713,46 @@ function renderMyPanel() {
 }
 
 // 渲染全員即時能力面板
+// v2.2 原版《山中小屋》分離式「刻度 × 數值」能力軌（所有玩家彼此可見）
+function buildStatTrackListHtml(player, compact = false) {
+  const statNames = { speed: '速度', might: '力量（體力）', sanity: '理智（精神）', knowledge: '知識' };
+  const statShort = { speed: '速度', might: '力量', sanity: '理智', knowledge: '知識' };
+  const tracks = player && player.statTracks;
+  return ['speed', 'might', 'sanity', 'knowledge'].map((k) => {
+    const info = tracks && tracks[k];
+    const idx = info ? info.current : (player.statsIndex ? player.statsIndex[k] : 3);
+    const val = info ? (info.current === 0 ? '💀' : info.value) : (player.statValues ? player.statValues[k] : '-');
+    const bonus = info ? (info.bonusDice || 0) : 0;
+    const label = compact ? statShort[k] : statNames[k];
+    let notchesHtml = '';
+    if (info && Array.isArray(info.track)) {
+      notchesHtml = `<div class="dial-track ${compact ? 'compact' : ''}">` + info.track.map((n, i) => {
+        const isSkull = i === 0;
+        const isStart = i === info.start;
+        const isCur = i === info.current;
+        const cls = ['dial-slot', isSkull ? 'skull' : '', isStart ? 'start' : '', isCur ? 'active' : ''].filter(Boolean).join(' ');
+        return `<div class="${cls}" title="第 ${i} 格${isStart ? '（起始值）' : ''}${isSkull ? '（骷髏死亡）' : ''}">
+          ${isCur ? '<span class="dial-clip">▼</span>' : '<span class="dial-clip-empty"></span>'}
+          <span class="dial-num">${isSkull ? '💀' : n}</span>
+          <span class="dial-idx">${i}</span>
+        </div>`;
+      }).join('') + `</div>`;
+    }
+    return `
+      <div class="stat-track-row ${compact ? 'compact' : ''}">
+        <div class="stat-track-head">
+          <span class="stat-name">${label}${bonus !== 0 ? ` <em class="dice-bonus-pill">${bonus > 0 ? '+' : ''}${bonus}骰</em>` : ''}</span>
+          <div class="stat-split-badges">
+            <span class="badge-notch">刻度 <strong>${idx}/7</strong></span>
+            <span class="badge-val ${val === '💀' ? 'dead' : ''}">數值 <strong>${val}</strong></span>
+          </div>
+        </div>
+        ${notchesHtml}
+      </div>
+    `;
+  }).join('');
+}
+
 function renderParty() {
   const list = $('party-list');
   if (!list) return;
@@ -769,12 +783,7 @@ function renderParty() {
       ${
         p.statsHidden
           ? `<div class="party-stats-hidden">🔒 能力值已隱藏（受劇本或道具效果影響）</div>`
-          : `<div class="party-stats-grid">
-              <div class="pstat"><span>速度</span><strong>${p.statValues ? p.statValues.speed : '-'}</strong></div>
-              <div class="pstat"><span>力量</span><strong>${p.statValues ? p.statValues.might : '-'}</strong></div>
-              <div class="pstat"><span>理智</span><strong>${p.statValues ? p.statValues.sanity : '-'}</strong></div>
-              <div class="pstat"><span>知識</span><strong>${p.statValues ? p.statValues.knowledge : '-'}</strong></div>
-            </div>`
+          : `<div class="party-tracks-wrap">${buildStatTrackListHtml(p, true)}</div>`
       }
     `;
     if (p.cards && p.cards.length > 0) {

@@ -1686,3 +1686,101 @@ button:disabled {
   text-align: center;
   color: #f6c278;
 }
+
+/* ===== v2.2 原版《山中小屋》分離式刻度軌與滑動夾標記 ===== */
+.stat-track-row.compact {
+  padding: 4px 6px;
+  margin-bottom: 4px;
+}
+.stat-split-badges {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+.badge-notch,
+.badge-val {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  line-height: 1.4;
+}
+.badge-notch {
+  background: rgba(255, 255, 255, 0.08);
+  color: #d8c8b6;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.badge-val {
+  background: rgba(229, 154, 58, 0.18);
+  color: #ffd089;
+  border: 1px solid rgba(229, 154, 58, 0.45);
+}
+.badge-val.dead {
+  background: rgba(255, 80, 80, 0.25);
+  color: #ff8787;
+  border-color: rgba(255, 80, 80, 0.55);
+}
+.dial-track {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 3px;
+  margin-top: 2px;
+}
+.dial-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 1px 0 2px;
+  border-radius: 5px;
+  background: rgba(18, 14, 24, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  position: relative;
+}
+.dial-clip {
+  font-size: 8px;
+  line-height: 1;
+  color: #ffd43b;
+  margin-bottom: 1px;
+}
+.dial-clip-empty {
+  height: 9px;
+}
+.dial-num {
+  font-size: 12px;
+  font-weight: 700;
+  color: #e8e0d8;
+  line-height: 1.1;
+}
+.dial-idx {
+  font-size: 9px;
+  color: rgba(200, 185, 170, 0.55);
+  line-height: 1;
+  margin-top: 1px;
+}
+.dial-slot.skull .dial-num {
+  font-size: 10px;
+  color: #ff8787;
+}
+.dial-slot.start .dial-num {
+  color: #a9e34b;
+  text-shadow: 0 0 6px rgba(169, 227, 75, 0.45);
+}
+.dial-slot.active {
+  background: linear-gradient(180deg, #3c2a14 0%, #c7761a 100%);
+  border-color: #ffe08a;
+  box-shadow: 0 0 8px rgba(229, 154, 58, 0.75);
+}
+.dial-slot.active .dial-num {
+  color: #fff;
+}
+.dial-slot.active .dial-idx {
+  color: #ffe8b3;
+}
+.dial-track.compact .dial-num {
+  font-size: 11px;
+}
+.dial-track.compact .dial-idx {
+  font-size: 8px;
+}
+.party-tracks-wrap {
+  margin-top: 6px;
+}
