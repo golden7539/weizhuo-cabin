@@ -1961,3 +1961,30 @@ button:disabled {
 .hazard-badge.tentacle { background: rgba(142, 68, 173, 0.92); border: 1px solid #d7bde2; }
 .hazard-badge.curse    { background: rgba(22, 160, 133, 0.92); border: 1px solid #a3e4d7; }
 .hazard-badge.lock     { background: rgba(214, 137, 16, 0.92); border: 1px solid #fad7a0; }
+
+
+/* === v4.0 Floating Quick-Action Bar === */
+.quick-action-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 12px;
+  margin-top: 8px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(44, 30, 20, 0.94), rgba(26, 17, 11, 0.96));
+  border: 1.5px solid rgba(242, 202, 116, 0.55);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+}
+.quick-action-bar.hidden { display: none !important; }
+.qab-badge {
+  font-size: 11px;
+  font-weight: 800;
+  color: #f8e4b0;
+  background: rgba(184, 126, 42, 0.28);
+  border: 1px solid rgba(242, 202, 116, 0.6);
+  border-radius: 999px;
+  padding: 3px 10px;
+}
+.qab-btn { font-size: 12px !important; padding: 6px 11px !important; }

@@ -8,6 +8,7 @@ const NPC_DEFS = require('./data/npcs');
 const { STARTING_ROOMS, ROOM_DECK } = require('./data/rooms');
 const CARDS = require('./data/cards');
 const HAUNTS = require('./data/haunts');
+const { getPlugin } = require('./data/hauntPlugins');
 const { resolveHauntId } = require('./data/hauntMatrix');
 
 const app = express();
@@ -145,6 +146,22 @@ function initGameState(room) {
   room.lastDice = null;
   room.lastCard = null;
   room.haunt = null;
+  room.hauntState = null;
+  if (room.tiles) {
+    for (const t of Object.values(room.tiles)) {
+      if (!t) continue;
+      t.collapsed = false; t.collapseCracks = 0; t.hasTentacle = false; t.cursed = false; t.lockedExit = false;
+    }
+  }
+  for (const p of (room.players || [])) {
+    p.infectionStacks = 0;
+    p.lastCursedRound = -1;
+    p.convertedToTraitor = false;
+    p.passiveUsed_p4Shield = false;
+    p.passiveUsed_p5Cheers = false;
+    p.passiveUsed_p6Reroll = false;
+    p.pettedNianGao = false;
+  }
   room.npcs = [];
   room.pendingTile = null;
 
@@ -810,6 +827,10 @@ function triggerHaunt(room, triggeringPlayer, forcedHauntId = null, triggerMeta 
     specialMechanicLabel: hauntDef.specialMechanicLabel || '🐙 長出觸手',
     specialMechanicDesc: hauntDef.specialMechanicDesc || '',
     balanceConfig: (typeof hauntDef !== 'undefined' ? hauntDef.balanceConfig : (typeof hDef !== 'undefined' ? hDef.balanceConfig : null)) || null,
+    survivorGoal: ((typeof hauntDef !== 'undefined' && hauntDef.balanceConfig && hauntDef.balanceConfig.survivorGoal != null) ? hauntDef.balanceConfig.survivorGoal : undefined) ?? ((typeof hDef !== 'undefined' && hDef.balanceConfig && hDef.balanceConfig.survivorGoal != null) ? hDef.balanceConfig.survivorGoal : 5),
+    survivorCheckDC: ((typeof hauntDef !== 'undefined' && hauntDef.balanceConfig && hauntDef.balanceConfig.survivorCheckDC != null) ? hauntDef.balanceConfig.survivorCheckDC : undefined) ?? 4,
+    traitorBonusDice: ((typeof hauntDef !== 'undefined' && hauntDef.balanceConfig && hauntDef.balanceConfig.traitorBonusDice != null) ? hauntDef.balanceConfig.traitorBonusDice : undefined) ?? 1,
+    villainAttacksPerRound: ((typeof hauntDef !== 'undefined' && hauntDef.balanceConfig && hauntDef.balanceConfig.villainAttacksPerRound != null) ? hauntDef.balanceConfig.villainAttacksPerRound : undefined) ?? 2,
     mechanicUsedRound: -1,
     triggerText: hauntDef.triggerText,
     coop: isCoop,
@@ -1237,6 +1258,8 @@ function buildStateForPlayer(room, playerId) {
         usedSpecials: p.usedSpecials || [],
         alive: p.alive,
         infectionStacks: p.infectionStacks || 0,
+        convertedToTraitor: Boolean(p.convertedToTraitor),
+        pluginActions: (isHaunt && room.haunt && getPlugin(room.haunt.id)) ? getPlugin(room.haunt.id).customActions(room, p) : [],
         isTraitor: isHaunt && room.haunt ? room.haunt.traitorPlayerId === p.playerId : false
       };
     }),
@@ -1285,6 +1308,9 @@ function buildStateForPlayer(room, playerId) {
       specialMechanicLabel: room.haunt.specialMechanicLabel || '',
       specialMechanicDesc: room.haunt.specialMechanicDesc || '',
       mechanicUsedThisRound: Boolean(room.haunt.mechanicUsedRound >= 0 && (room.round - room.haunt.mechanicUsedRound) < ((room.haunt.balanceConfig && room.haunt.balanceConfig.mechCooldown) || 2)),
+      pluginModeBadge: (getPlugin(room.haunt.id) || {}).modeBadge || '',
+      pluginSummary: (getPlugin(room.haunt.id) || {}).summary || '',
+      pluginState: room.hauntState || null,
       mechanicCooldownLeft: (room.haunt.mechanicUsedRound >= 0 && (room.round - room.haunt.mechanicUsedRound) < ((room.haunt.balanceConfig && room.haunt.balanceConfig.mechCooldown) || 2)) ? (((room.haunt.balanceConfig && room.haunt.balanceConfig.mechCooldown) || 2) - (room.round - room.haunt.mechanicUsedRound)) : 0,
       survivorTargets: (room.haunt.survivorTargets || []).map((t) => ({ ...t, ...getLiveTargetPos(room, t) })),
       traitorTargets: (room.haunt.traitorTargets || []).map((t) => ({ ...t, ...getLiveTargetPos(room, t) }))
@@ -1315,6 +1341,20 @@ function pickBotCharacter(room) {
 // v2.4 無叛徒／協力劇本（如遺失米寶大海嘯）由 AI 自動操縱反派 NPC 追擊與干擾目標
 function runCoopVillainNpcTurn(room) {
   if (room.phase !== 'haunt' || !room.haunt || !room.haunt.coop) return;
+  // v4.0 協力災難本每 2 回合自動生成場地災害（崩塌/毒霧/觸手）
+  const reqCd = (room.haunt.balanceConfig && room.haunt.balanceConfig.mechCooldown != null) ? room.haunt.balanceConfig.mechCooldown : 2;
+  if (room.haunt.mechanicUsedRound == null || (room.round - room.haunt.mechanicUsedRound) >= reqCd) {
+    const aliveList = room.players.filter((p) => p.alive !== false);
+    const tileVals = room.tiles ? Object.values(room.tiles) : [];
+    const cand = tileVals.find((t) => aliveList.some((p) => p.floor === t.floor && p.x === t.x && p.y === t.y) && !t.collapsed && !t.hasTentacle && !t.cursed) || tileVals.find((t) => !t.collapsed && !t.hasTentacle && !t.cursed);
+    if (cand) {
+      room.haunt.mechanicUsedRound = room.round;
+      const mech = room.haunt.specialMechanic || 'collapseRoom';
+      if (mech === 'collapseRoom') { cand.collapsed = true; cand.collapseCracks = 3; addLog(room, `💥 災厄擴散！【${cand.name}】地板突然崩塌！`, 'haunt'); }
+      else if (mech === 'spawnTentacle') { cand.hasTentacle = true; addLog(room, `🐙 災厄擴散！【${cand.name}】鑽出蒸氣機械觸手！`, 'haunt'); }
+      else { cand.cursed = true; addLog(room, `☠️ 災厄擴散！【${cand.name}】湧出詛咒毒霧！`, 'haunt'); }
+    }
+  }
   const h = room.haunt;
   const livingSurvs = room.players.filter((p) => p.alive !== false);
   if (livingSurvs.length === 0) return;
@@ -2351,7 +2391,7 @@ io.on('connection', (socket) => {
       if (cb) cb({ ok: false, error: '只有叛徒（或大亂鬥玩家）可以主動施放劇本專屬機制！' });
       return;
     }
-    const reqCd = (h.balanceConfig && h.balanceConfig.mechCooldown) || 2;
+    const reqCd = (h.balanceConfig && h.balanceConfig.mechCooldown != null) ? h.balanceConfig.mechCooldown : 2;
     if (h.mechanicUsedRound >= 0 && (room.round - h.mechanicUsedRound) < reqCd) {
       const waitR = reqCd - (room.round - h.mechanicUsedRound);
       if (cb) cb({ ok: false, error: `劇本專屬機制冷卻中，還需等待 ${waitR} 回合！` });
@@ -2466,7 +2506,9 @@ io.on('connection', (socket) => {
     if (room.haunt.balanceConfig && room.haunt.balanceConfig.hazardClearDC) {
       targetVal = room.haunt.balanceConfig.hazardClearDC;
     }
-    const diceCount = Math.max(1, getEffectiveStatValue(player, checkStat));
+    const hasP2Here = player.characterId === 'p2' || room.players.some((o) => o.alive !== false && o.characterId === 'p2' && o.floor === player.floor && o.x === player.x && o.y === player.y);
+    const p2Bonus = hasP2Here ? 1 : 0;
+    const diceCount = Math.max(1, getEffectiveStatValue(player, checkStat) + p2Bonus);
     const roll = rollBetrayalDice(diceCount);
     const passed = roll.total >= targetVal;
     room.lastDice = {
@@ -2487,6 +2529,32 @@ io.on('connection', (socket) => {
     if (cb) cb({ ok: true, passed, message: msg });
   });
 
+  // v4.0 旗艦專屬劇本 Plugin 動作處理
+  socket.on('plugin:action', ({ actionId }, cb) => {
+    const ctx = findPlayerContext(socket.id);
+    if (!ctx || ctx.room.phase !== 'haunt' || !ctx.room.haunt) {
+      if (cb) cb({ ok: false, error: '目前不在劇本階段。' });
+      return;
+    }
+    const { room, player } = ctx;
+    const pl = getPlugin(room.haunt.id);
+    if (!pl) {
+      if (cb) cb({ ok: false, error: '此劇本沒有專屬外掛動作。' });
+      return;
+    }
+    const res = pl.onAction(room, player, actionId);
+    if (res && res.message) addLog(room, res.message, 'haunt');
+    const winRes = pl.checkWin(room);
+    if (winRes) {
+      room.phase = 'ended';
+      room.haunt.winner = winRes.winner;
+      room.haunt.winReason = winRes.reason;
+      addLog(room, `🏁 劇本結束：${winRes.reason}`, 'haunt');
+    }
+    broadcastRoom(room);
+    if (cb) cb(res || { ok: true });
+  });
+
   socket.on('game:endTurn', (_payload, cb) => {
     const ctx = findPlayerContext(socket.id);
     if (!ctx || (ctx.room.phase !== 'explore' && ctx.room.phase !== 'haunt')) return;
@@ -2503,8 +2571,12 @@ io.on('connection', (socket) => {
       const curTile = ctx.room.tiles ? ctx.room.tiles[curTileKey] : null;
       if (curTile && curTile.cursed && ctx.player.lastCursedRound !== ctx.room.round) {
         ctx.player.lastCursedRound = ctx.room.round;
-        applyTrackDelta(ctx.player, 'sanity', -1);
-        addLog(ctx.room, `☠️「${ctx.player.name}」停留在詛咒毒霧房【${curTile.name}】，結束回合時精神 -1！`, 'haunt');
+        if (ctx.player.characterId === 'p3') {
+          addLog(ctx.room, `🔮「${ctx.player.name}」發動【通靈洞察】，完全抵禦詛咒毒霧房【${curTile.name}】的精神傷害！`, 'stat');
+        } else {
+          applyTrackDelta(ctx.player, 'sanity', -1);
+          addLog(ctx.room, `☠️「${ctx.player.name}」停留在詛咒毒霧房【${curTile.name}】，結束回合時精神 -1！`, 'haunt');
+        }
         checkHauntWin(ctx.room);
       }
     }

@@ -1334,6 +1334,7 @@ function renderGame() {
   renderMap();
   renderCurrentRoom();
   renderPendingTileModal();
+  if (typeof renderQuickActionBar === 'function') renderQuickActionBar();
   renderMyPanel();
   renderParty();
   renderManual();
@@ -1561,3 +1562,60 @@ window.triggerHauntMechanic = function () {
     if (res && !res.ok && res.error) alert(res.error);
   });
 };
+
+
+// v4.0 修復 P0：補回遺失的 window.clearCurrentHazard 函式本體（含防連點保護）
+window._clearingHazard = false;
+window.clearCurrentHazard = function () {
+  if (!state || state.phase !== 'haunt' || window._clearingHazard) return;
+  window._clearingHazard = true;
+  socket.emit('haunt:clearHazard', {}, (res) => {
+    window._clearingHazard = false;
+    if (res && !res.ok && res.error) alert(res.error);
+  });
+};
+
+// v4.0 旗艦專屬劇本 Plugin 動作觸發
+window.triggerPluginAction = function (actionId) {
+  if (!state || state.phase !== 'haunt' || !actionId) return;
+  socket.emit('plugin:action', { actionId }, (res) => {
+    if (res && !res.ok && res.error) alert(res.error);
+  });
+};
+
+// v4.0 地圖正下方懸浮快捷動作列（免開秘密手冊一鍵操作）
+function renderQuickActionBar() {
+  const bar = document.getElementById('quick-action-bar');
+  if (!bar) return;
+  if (!state || state.phase !== 'haunt' || !state.hauntSummary) {
+    bar.classList.add('hidden');
+    bar.innerHTML = '';
+    return;
+  }
+  const hs = state.hauntSummary;
+  const me = getMe();
+  const isTraitor = !hs.coop && (hs.ffa || (me && (hs.traitorPlayerId === me.playerId || me.convertedToTraitor)));
+  const btns = [];
+
+  if (hs.pluginModeBadge) {
+    btns.push(`<span class="qab-badge">${hs.pluginModeBadge}</span>`);
+  }
+  if (me && Array.isArray(me.pluginActions) && me.pluginActions.length > 0) {
+    me.pluginActions.forEach((a) => {
+      btns.push(`<button type="button" class="btn small primary qab-btn" onclick="window.triggerPluginAction('${a.id}')">${a.label}</button>`);
+    });
+  }
+  if (hs.specialMechanicLabel) {
+    if (isTraitor) {
+      btns.push(`<button type="button" class="btn small danger qab-btn" onclick="window.triggerHauntMechanic()" ${hs.mechanicUsedThisRound ? 'disabled' : ''}>${hs.mechanicUsedThisRound ? `冷卻中(${hs.mechanicCooldownLeft || 1})` : `施放 ${hs.specialMechanicLabel}`}</button>`);
+    } else {
+      btns.push(`<button type="button" class="btn small secondary qab-btn" onclick="window.clearCurrentHazard()">✨ 淨化/拆觸手/破鎖</button>`);
+    }
+  }
+  if (btns.length === 0) {
+    bar.classList.add('hidden');
+    return;
+  }
+  bar.innerHTML = btns.join('');
+  bar.classList.remove('hidden');
+}

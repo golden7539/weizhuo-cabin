@@ -1,6 +1,3 @@
-/**
- * 次要人物 / NPC 定義檔（v2.1 完整四維能力值）
- */
 module.exports = {
   "ghost_clerk": {
     "id": "ghost_clerk",
@@ -40,7 +37,10 @@ module.exports = {
     ],
     "might": 2,
     "sanity": 5,
-    "knowledge": 2
+    "knowledge": 2,
+    "passiveName": "蹭腿加油",
+    "passiveIcon": "🐶",
+    "passiveShort": "每位玩家每局首次遇到年糕時 +1 理智"
   },
   "rule_golem": {
     "id": "rule_golem",
