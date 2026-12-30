@@ -304,6 +304,9 @@ function ensurePlayerV2Fields(player) {
   if (!Array.isArray(player.pendingStatChoiceQueue)) {
     player.pendingStatChoiceQueue = [];
   }
+  if (!Array.isArray(player.pendingDicePromptQueue)) {
+    player.pendingDicePromptQueue = [];
+  }
   if (typeof player.alive !== 'boolean') {
     player.alive = true;
   }
@@ -890,35 +893,51 @@ function performCardDraw(room, player, type) {
     const cardBonus = getPlayerDiceBonus(player, ar.stat);
     const dieCount = Math.max(1, Math.min(8, baseDice + cardBonus));
     const target = Number(ar.target) || 3;
-    const roll = rollBetrayalDice(dieCount);
-    const passed = roll.total >= target;
-    const message = passed ? (ar.passText || '檢定通過！') : (ar.failText || '檢定失敗！');
 
-    room.lastDice = {
-      playerName: player.name,
-      reason: `【${card.name}】${statLabels[ar.stat]}檢定（需 ≥ ${target}）`,
-      ...roll,
-      time: Date.now()
-    };
-    addLog(
-      room,
-      `🎲（自動檢定）「${player.name}」進行【${card.name}】${statLabels[ar.stat]}檢定（${dieCount} 顆，需 ≥ ${target}）：[${roll.results.join(', ')}] ＝ ${roll.total} → ${passed ? '成功' : '失敗'}！${message}`,
-      'dice'
-    );
-
-    const outcomeEffects = passed ? ar.onPass : ar.onFail;
-    applyEffList(outcomeEffects, `【${card.name}】${passed ? '檢定成功' : '檢定失敗'}`);
-
-    rollResult = {
-      stat: ar.stat,
-      statLabel: statLabels[ar.stat],
-      target,
-      count: roll.count,
-      results: roll.results,
-      total: roll.total,
-      passed,
-      message
-    };
+    if (player.isBot) {
+      const roll = rollBetrayalDice(dieCount);
+      const passed = roll.total >= target;
+      const message = passed ? (ar.passText || '檢定通過！') : (ar.failText || '檢定失敗！');
+      room.lastDice = {
+        playerName: player.name,
+        reason: `【${card.name}】${statLabels[ar.stat]}檢定（需 ≥ ${target}）`,
+        ...roll,
+        time: Date.now()
+      };
+      addLog(
+        room,
+        `🤖🎲（電腦自動檢定）「${player.name}」進行【${card.name}】${statLabels[ar.stat]}檢定（${dieCount} 顆，需 ≥ ${target}）：[${roll.results.join(', ')}] ＝ ${roll.total} → ${passed ? '成功' : '失敗'}！${message}`,
+        'dice'
+      );
+      applyEffList(passed ? ar.onPass : ar.onFail, `【${card.name}】${passed ? '檢定成功' : '檢定失敗'}`);
+      rollResult = {
+        stat: ar.stat,
+        statLabel: statLabels[ar.stat],
+        target,
+        count: roll.count,
+        results: roll.results,
+        total: roll.total,
+        passed,
+        message
+      };
+    } else {
+      player.pendingDicePromptQueue.push({
+        id: `dp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        cardName: card.name,
+        cardIcon: card.icon || '🃏',
+        stat: ar.stat,
+        statLabel: statLabels[ar.stat],
+        baseDice,
+        cardBonus,
+        dieCount,
+        target,
+        passText: ar.passText || '檢定通過！',
+        failText: ar.failText || '檢定失敗！',
+        onPass: ar.onPass || [],
+        onFail: ar.onFail || []
+      });
+      addLog(room, `🎲 請「${player.name}」在彈出視窗按下按鈕擲骰進行【${card.name}】${statLabels[ar.stat]}檢定（${dieCount} 顆，需 ≥ ${target}）！`, 'dice');
+    }
   }
 
   const cardRecord = {
@@ -1080,6 +1099,17 @@ function buildStateForPlayer(room, playerId) {
         statTracks: statsHidden ? null : getPlayerStatTracks(p),
         cardDiceBonus: statsHidden ? null : (p.cardDiceBonus || { speed: 0, might: 0, sanity: 0, knowledge: 0, all: 0 }),
         pendingStatChoice: isMe && Array.isArray(p.pendingStatChoiceQueue) && p.pendingStatChoiceQueue.length > 0 ? p.pendingStatChoiceQueue[0] : null,
+        pendingDicePrompt: isMe && Array.isArray(p.pendingDicePromptQueue) && p.pendingDicePromptQueue.length > 0 ? {
+          id: p.pendingDicePromptQueue[0].id,
+          cardName: p.pendingDicePromptQueue[0].cardName,
+          cardIcon: p.pendingDicePromptQueue[0].cardIcon,
+          stat: p.pendingDicePromptQueue[0].stat,
+          statLabel: p.pendingDicePromptQueue[0].statLabel,
+          baseDice: p.pendingDicePromptQueue[0].baseDice,
+          cardBonus: p.pendingDicePromptQueue[0].cardBonus,
+          dieCount: p.pendingDicePromptQueue[0].dieCount,
+          target: p.pendingDicePromptQueue[0].target
+        } : null,
         statsHidden,
         isHiddenFromOthers: Boolean(p.hideStats),
         hideStatsLabel: isMe ? (p.hideStatsLabel || '') : '',
@@ -1102,6 +1132,7 @@ function buildStateForPlayer(room, playerId) {
       title: room.haunt.title,
       triggerText: room.haunt.triggerText,
       coop: Boolean(room.haunt.coop),
+      ffa: Boolean(room.haunt.ffa),
       traitorPlayerId: room.haunt.traitorPlayerId,
       traitorPlayerName: room.haunt.traitorPlayerName,
       triggeredByPlayerName: room.haunt.triggeredByPlayerName,
@@ -1223,28 +1254,61 @@ function scheduleBotTurn(room) {
 
   room.botTimer = setTimeout(() => {
     room.botTimer = null;
-    if (room.phase !== 'explore' && room.phase !== 'haunt') return;
-    const p = room.players.find((x) => x.playerId === room.turnOrder[room.turnIndex]);
-    if (!p || !p.isBot) return;
+    try {
+      if (room.phase !== 'explore' && room.phase !== 'haunt') return;
+      const p = room.players.find((x) => x.playerId === room.turnOrder[room.turnIndex]);
+      if (!p || !p.isBot) return;
+      if (p.alive === false) {
+        advanceTurn(room);
+        return;
+      }
 
-    // 0. 作祟階段：階段②可直接攻擊或封印；階段①則站上目標格執行互動
-    if (room.phase === 'haunt' && room.haunt && p.alive !== false && p.lastHauntActionRound !== room.round) {
-      const h = room.haunt;
-      const isTraitorBot = !h.coop && h.traitorPlayerId === p.playerId;
-      if (h.phaseConfig && ((isTraitorBot && h.traitorPhase === 2) || (!isTraitorBot && h.survivorPhase === 2))) {
-        executeHauntObjective(room, p);
-        broadcastRoom(room);
-        if (room.phase === 'haunt') scheduleBotTurn(room);
-        return;
+      // 0. 作祟階段：安全檢查每輪上限，避免失敗後重複迴圈卡死
+      if (room.phase === 'haunt' && room.haunt && p.lastHauntActionRound !== room.round) {
+        const h = room.haunt;
+        const pc = h.phaseConfig;
+        const isTraitorBot = !h.coop && !h.ffa && h.traitorPlayerId === p.playerId;
+
+        if (h.ffa && pc) {
+          const others = room.players.filter((x) => x.playerId !== p.playerId && x.alive !== false);
+          if (others.length > 0) {
+            const target = others.sort((a, b) => Math.min(...Object.values(a.statsIndex)) - Math.min(...Object.values(b.statsIndex)))[0];
+            const res = executeFfaAttack(room, p, target.playerId);
+            if (!res || !res.ok) p.lastHauntActionRound = room.round;
+            broadcastRoom(room);
+            if (room.phase === 'haunt') scheduleBotTurn(room);
+            return;
+          }
+        }
+
+        const canPhase2 = pc && (
+          (isTraitorBot && h.traitorPhase === 2 && (h.tHitsThisRound || 0) < (pc.traitor ? pc.traitor.attackPerRoundCap : 0)) ||
+          (!isTraitorBot && h.survivorPhase === 2 && (h.sHitsThisRound || 0) < pc.survivor.phase2PerRoundCap)
+        );
+        if (canPhase2) {
+          const res = executeHauntObjective(room, p);
+          if (!res || !res.ok) p.lastHauntActionRound = room.round;
+          broadcastRoom(room);
+          if (room.phase === 'haunt') scheduleBotTurn(room);
+          return;
+        }
+
+        const canPhase1 = !pc || (
+          isTraitorBot
+            ? (h.traitorPhase === 1 && (h.tPrepThisRound || 0) < (pc.traitor ? pc.traitor.prepPerRoundCap : 1))
+            : (h.survivorPhase === 1 && (h.sPrepThisRound || 0) < pc.survivor.prepPerRoundCap)
+        );
+        if (canPhase1) {
+          const hitTarget = findMatchingTargetAtPlayer(room, p);
+          if (hitTarget) {
+            const res = executeHauntObjective(room, p);
+            if (!res || !res.ok) p.lastHauntActionRound = room.round;
+            broadcastRoom(room);
+            if (room.phase === 'haunt') scheduleBotTurn(room);
+            return;
+          }
+        }
       }
-      const hitTarget = findMatchingTargetAtPlayer(room, p);
-      if (hitTarget) {
-        executeHauntObjective(room, p);
-        broadcastRoom(room);
-        if (room.phase === 'haunt') scheduleBotTurn(room);
-        return;
-      }
-    }
 
     // 1. 尚未擲移動骰
     if (p.movesLeft === null) {
@@ -1439,6 +1503,10 @@ function scheduleBotTurn(room) {
     }
     broadcastRoom(room);
     scheduleBotTurn(room);
+    } catch (err) {
+      console.error('[BotTurn Error]', err);
+      advanceTurn(room);
+    }
   }, 650);
 }
 
@@ -1850,6 +1918,7 @@ io.on('connection', (socket) => {
       omenCardName: '手動測試觸發'
     });
     broadcastRoom(ctx.room);
+    scheduleBotTurn(ctx.room);
   });
 
   socket.on('haunt:attemptObjective', (_payload, cb) => {
@@ -1902,10 +1971,73 @@ io.on('connection', (socket) => {
     broadcastRoom(room);
   });
 
-  socket.on('game:endTurn', () => {
+  socket.on('game:endTurn', (_payload, cb) => {
     const ctx = findPlayerContext(socket.id);
     if (!ctx || (ctx.room.phase !== 'explore' && ctx.room.phase !== 'haunt')) return;
+    const activeId = ctx.room.turnOrder[ctx.room.turnIndex];
+    if (activeId !== ctx.player.playerId) {
+      if (cb) cb({ ok: false, error: '目前不是你的回合，只能結束自己的回合！' });
+      return;
+    }
+    if (cb) cb({ ok: true });
     advanceTurn(ctx.room);
+  });
+
+  socket.on('game:resolveDicePrompt', ({ promptId }, cb) => {
+    const ctx = findPlayerContext(socket.id);
+    if (!ctx) return;
+    const { room, player } = ctx;
+    ensurePlayerV2Fields(player);
+    const dp = player.pendingDicePromptQueue[0];
+    if (!dp || (promptId && dp.id !== promptId)) {
+      if (cb) cb({ ok: false, error: '目前沒有待擲骰的檢定。' });
+      return;
+    }
+    player.pendingDicePromptQueue.shift();
+    const roll = rollBetrayalDice(dp.dieCount);
+    const passed = roll.total >= dp.target;
+    const message = passed ? dp.passText : dp.failText;
+    const statLabels = { speed: '速度', might: '力量', sanity: '理智', knowledge: '知識' };
+    room.lastDice = {
+      playerName: player.name,
+      reason: `【${dp.cardName}】${dp.statLabel}檢定（需 ≥ ${dp.target}）`,
+      ...roll,
+      time: Date.now()
+    };
+    addLog(
+      room,
+      `🎲「${player.name}」親自擲骰進行【${dp.cardName}】${dp.statLabel}檢定（${dp.dieCount} 顆，需 ≥ ${dp.target}）：[${roll.results.join(', ')}] ＝ ${roll.total} → ${passed ? '成功' : '失敗'}！${message}`,
+      'dice'
+    );
+    const list = passed ? dp.onPass : dp.onFail;
+    if (Array.isArray(list)) {
+      for (const eff of list) {
+        if (!eff) continue;
+        if (eff.kind === 'diceBonus' && eff.stat && Number(eff.delta)) {
+          const d = Math.max(-2, Math.min(2, Number(eff.delta)));
+          const key = ['speed', 'might', 'sanity', 'knowledge', 'all'].includes(eff.stat) ? eff.stat : 'all';
+          player.cardDiceBonus[key] = Math.max(-3, Math.min(4, (player.cardDiceBonus[key] || 0) + d));
+          addLog(room, `🎲「${player.name}」獲得檢定骰數加成：${key === 'all' ? '全檢定' : statLabels[key]} ${d > 0 ? '+' : ''}${d} 骰。`, 'stat');
+        } else if (eff.kind === 'choice' && (eff.pool === 'physical' || eff.pool === 'mental') && Number(eff.delta)) {
+          const d = Math.max(-3, Math.min(3, Number(eff.delta)));
+          queueStatChoice(room, player, eff.pool, d, eff.label || dp.cardName);
+        } else if (eff.stat && ['speed', 'might', 'sanity', 'knowledge'].includes(eff.stat) && Number(eff.delta)) {
+          adjustPlayerStat(room, player, eff.stat, Math.max(-2, Math.min(2, Number(eff.delta))), `【${dp.cardName}】${passed ? '檢定成功' : '檢定失敗'}`);
+        }
+      }
+    }
+    const rollResult = {
+      cardName: dp.cardName,
+      statLabel: dp.statLabel,
+      target: dp.target,
+      count: roll.count,
+      results: roll.results,
+      total: roll.total,
+      passed,
+      message
+    };
+    if (cb) cb({ ok: true, rollResult });
+    broadcastRoom(room);
   });
 
   socket.on('npc:rollMove', ({ instanceId }, cb) => {

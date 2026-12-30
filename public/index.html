@@ -11,7 +11,7 @@
     <!-- 1. 首頁：建立 / 加入房間 -->
     <section id="view-entry" class="view active">
       <div class="entry-card">
-        <div class="brand-badge">廢棄桌遊店 · 蒸氣龐克連線版 v2.2</div>
+        <div class="brand-badge">廢棄桌遊店 · 蒸氣龐克連線版 v2.3</div>
         <h1>圍桌小屋</h1>
         <p class="subtitle">燈管還在閃、珍奶還沒倒、最後一顆米寶好像正在看你。</p>
 
@@ -182,21 +182,8 @@
             </div>
 
             <div class="sub-box">
-              <h4>擲骰檢定（0 / 1 / 2 特殊骰）</h4>
-              <div class="dice-controls">
-                <input id="dice-reason" type="text" placeholder="檢定項目（選填）" maxlength="20" />
-                <select id="dice-count">
-                  <option value="1">1 顆</option>
-                  <option value="2">2 顆</option>
-                  <option value="3" selected>3 顆</option>
-                  <option value="4">4 顆</option>
-                  <option value="5">5 顆</option>
-                  <option value="6">6 顆</option>
-                  <option value="7">7 顆</option>
-                  <option value="8">8 顆</option>
-                </select>
-                <button id="btn-roll" class="btn btn-primary btn-sm">擲骰</button>
-              </div>
+              <h4>最近一次檢定結果（0 / 1 / 2 特殊骰）</h4>
+              <p class="tiny muted" style="margin-bottom:6px">每次觸發檢定時會自動跳出擲骰視窗由你親手按按鈕擲骰（電腦會自動代骰）。</p>
               <div id="last-dice-box" class="result-box muted">尚未擲骰</div>
             </div>
 
@@ -338,6 +325,21 @@
       <div class="tiny" id="sc-remain" style="text-align:center;color:#f6c278;margin:10px 0"></div>
       <div class="modal-actions" style="justify-content:center">
         <button id="btn-sc-confirm" class="btn btn-primary" disabled>確認套用</button>
+      </div>
+    </div>
+  </div>
+
+    <!-- v2.3 檢定親手擲骰彈窗 -->
+  <div id="dice-prompt-modal" class="modal-backdrop hidden">
+    <div class="modal-card stat-choice-box" style="text-align:center">
+      <div class="modal-header" style="justify-content:center">
+        <h3 id="dp-title">🎲 進行檢定</h3>
+      </div>
+      <div id="dp-desc" class="cd-text" style="text-align:center;margin-bottom:10px"></div>
+      <div id="dp-result" class="result-box hidden" style="margin:10px 0"></div>
+      <div class="modal-actions" style="justify-content:center;margin-top:12px">
+        <button id="btn-dp-roll" class="btn btn-primary">🎲 按此擲骰！</button>
+        <button id="btn-dp-close" class="btn btn-secondary hidden">確定</button>
       </div>
     </div>
   </div>

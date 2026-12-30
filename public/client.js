@@ -288,7 +288,9 @@ document.querySelectorAll('[data-move]').forEach((btn) => {
 });
 
 $('btn-end-turn').addEventListener('click', () => {
-  socket.emit('game:endTurn');
+  socket.emit('game:endTurn', {}, (res) => {
+    if (res && !res.ok) showMoveMsg(res.error || '目前不是你的回合！');
+  });
 });
 
 // 4. 旋轉與確認放置新房間
@@ -406,12 +408,14 @@ document.querySelectorAll('.side-tab').forEach((tab) => {
 $('btn-open-manual').addEventListener('click', () => switchSideTab('manual'));
 
 // 7. 擲骰檢定與測試作祟
-$('btn-roll').addEventListener('click', () => {
-  const count = Number($('dice-count').value) || 3;
-  const reason = $('dice-reason').value.trim() || '一般檢定';
-  audio && audio.playDice();
-  socket.emit('game:rollDice', { count, reason });
-});
+if ($('btn-roll')) {
+  $('btn-roll').addEventListener('click', () => {
+    const count = Number($('dice-count').value) || 3;
+    const reason = $('dice-reason').value.trim() || '一般檢定';
+    audio && audio.playDice();
+    socket.emit('game:rollDice', { count, reason });
+  });
+}
 
 $('btn-test-haunt').addEventListener('click', () => {
   const hauntId = $('test-haunt-select').value;
@@ -655,6 +659,12 @@ function renderMyPanel() {
   `;
 
   $('my-stats').innerHTML = buildStatTrackListHtml(me, false);
+  const endBtn = $('btn-end-turn');
+  if (endBtn) {
+    endBtn.disabled = !isMyTurn;
+    endBtn.textContent = isMyTurn ? '結束我的回合' : `等待「${currentTurnPlayer ? currentTurnPlayer.name : '其他玩家'}」行動中`;
+  }
+  if (typeof renderDicePromptModal === 'function') renderDicePromptModal(me);
   if (typeof renderStatChoiceModal === 'function') renderStatChoiceModal(me);
 
   // 物品欄：可點擊檢視所有已拿到的道具 / 預兆 / 事件卡效果
@@ -1339,3 +1349,58 @@ socket.on('room:state', (nextState) => {
     }
   }
 });
+
+
+// v2.3 檢定親手擲骰彈窗
+let dpActiveId = null;
+let dpShowingResult = false;
+function renderDicePromptModal(me) {
+  const modal = $('dice-prompt-modal');
+  if (!modal) return;
+  if (dpShowingResult) return;
+  const dp = me && me.pendingDicePrompt;
+  if (!dp) {
+    dpActiveId = null;
+    modal.classList.add('hidden');
+    return;
+  }
+  if (dpActiveId === dp.id && !modal.classList.contains('hidden')) return;
+  dpActiveId = dp.id;
+  $('dp-title').textContent = `🎲 ${dp.cardIcon || '🃏'} ${dp.cardName}`;
+  const bonusTxt = dp.cardBonus ? `（基礎 ${dp.baseDice}${dp.cardBonus > 0 ? `+${dp.cardBonus}` : dp.cardBonus}＝${dp.dieCount} 顆）` : `（${dp.dieCount} 顆）`;
+  $('dp-desc').innerHTML = `請進行 <strong>${dp.statLabel}</strong> 檢定 ${bonusTxt}<br />目標：擲出 <strong>≥ ${dp.target}</strong> 點`;
+  $('dp-result').classList.add('hidden');
+  $('btn-dp-roll').classList.remove('hidden');
+  $('btn-dp-roll').disabled = false;
+  $('btn-dp-close').classList.add('hidden');
+  $('btn-dp-roll').onclick = () => {
+    $('btn-dp-roll').disabled = true;
+    audio && audio.playDice();
+    socket.emit('game:resolveDicePrompt', { promptId: dp.id }, (res) => {
+      if (!res || !res.ok) {
+        dpShowingResult = false;
+        modal.classList.add('hidden');
+        return;
+      }
+      const r = res.rollResult;
+      dpShowingResult = true;
+      $('dp-result').classList.remove('hidden');
+      $('dp-result').innerHTML = `
+        <div style="font-size:16px;font-weight:800;color:${r.passed ? '#69db7c' : '#ff8787'}">
+          ${r.passed ? '✅ 檢定成功！' : '❌ 檢定失敗！'}
+        </div>
+        <div style="margin-top:4px">擲出：[${r.results.join(', ')}] ＝ <strong>${r.total}</strong> 點（需 ≥ ${r.target}）</div>
+        <div class="tiny" style="margin-top:4px;color:#f6c278">${r.message || ''}</div>
+      `;
+      $('btn-dp-roll').classList.add('hidden');
+      $('btn-dp-close').classList.remove('hidden');
+      $('btn-dp-close').onclick = () => {
+        dpShowingResult = false;
+        dpActiveId = null;
+        modal.classList.add('hidden');
+        if (state) renderDicePromptModal(getMe());
+      };
+    });
+  };
+  modal.classList.remove('hidden');
+}
