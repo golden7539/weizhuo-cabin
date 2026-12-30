@@ -11,7 +11,7 @@
     <!-- 1. 首頁：建立 / 加入房間 -->
     <section id="view-entry" class="view active">
       <div class="entry-card">
-        <div class="brand-badge">廢棄桌遊店 · 蒸氣龐克連線版 v2.3</div>
+        <div class="brand-badge">廢棄桌遊店 · 蒸氣龐克連線版 v2.5</div>
         <h1>圍桌小屋</h1>
         <p class="subtitle">燈管還在閃、珍奶還沒倒、最後一顆米寶好像正在看你。</p>
 
@@ -341,6 +341,15 @@
         <button id="btn-dp-roll" class="btn btn-primary">🎲 按此擲骰！</button>
         <button id="btn-dp-close" class="btn btn-secondary hidden">確定</button>
       </div>
+    </div>
+  </div>
+
+    <!-- v2.4 擲骰子動畫浮層 -->
+  <div id="dice-anim-overlay" class="dice-anim-overlay hidden" aria-hidden="true">
+    <div class="dice-anim-card">
+      <div class="tiny" id="da-label" style="color:#f6c278;margin-bottom:8px">🎲 擲骰中…</div>
+      <div id="da-tray" class="da-tray"></div>
+      <div id="da-total" class="da-total"></div>
     </div>
   </div>
 

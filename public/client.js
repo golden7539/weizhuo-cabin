@@ -659,10 +659,20 @@ function renderMyPanel() {
   `;
 
   $('my-stats').innerHTML = buildStatTrackListHtml(me, false);
+  const curNpc = state.currentTurnNpcId ? (state.npcs || []).find((n) => n.instanceId === state.currentTurnNpcId) : null;
+  const isMyNpcTurn = Boolean(curNpc && curNpc.owner === 'traitor' && state.hauntSummary && state.hauntSummary.traitorPlayerId === playerId);
   const endBtn = $('btn-end-turn');
   if (endBtn) {
-    endBtn.disabled = !isMyTurn;
-    endBtn.textContent = isMyTurn ? '結束我的回合' : `等待「${currentTurnPlayer ? currentTurnPlayer.name : '其他玩家'}」行動中`;
+    if (isMyNpcTurn) {
+      endBtn.disabled = false;
+      endBtn.textContent = `結束 ${curNpc.name} 的回合`;
+    } else if (curNpc) {
+      endBtn.disabled = true;
+      endBtn.textContent = `等待 ${curNpc.avatar}${curNpc.name} 行動中`;
+    } else {
+      endBtn.disabled = !isMyTurn;
+      endBtn.textContent = isMyTurn ? '結束我的回合' : `等待「${currentTurnPlayer ? currentTurnPlayer.name : '其他玩家'}」行動中`;
+    }
   }
   if (typeof renderDicePromptModal === 'function') renderDicePromptModal(me);
   if (typeof renderStatChoiceModal === 'function') renderStatChoiceModal(me);
@@ -703,6 +713,10 @@ function renderMyPanel() {
   }
 
   if (state.lastDice) {
+    if (state.lastDice.time && state.lastDice.time !== lastAnimDiceTime) {
+      if (lastAnimDiceTime !== 0) playDiceRollAnimation(state.lastDice);
+      lastAnimDiceTime = state.lastDice.time;
+    }
     const d = state.lastDice;
     $('last-dice-box').innerHTML = `
       <strong>${d.playerName}</strong> · ${d.reason}<br/>
@@ -1064,8 +1078,9 @@ function renderNpcs() {
 
   list.innerHTML = '';
   state.npcs.forEach((npc) => {
+    const isNpcTurn = state.currentTurnNpcId === npc.instanceId;
     const el = document.createElement('div');
-    el.className = 'npc-card';
+    el.className = `npc-card ${isNpcTurn ? 'is-turn' : ''}`;
     el.innerHTML = `
       ${npc.image ? `<img class="npc-portrait" src="${npc.image}" alt="${npc.name}" />` : ''}
       <div class="npc-body">
@@ -1403,4 +1418,44 @@ function renderDicePromptModal(me) {
     });
   };
   modal.classList.remove('hidden');
+}
+
+
+// v2.4 蒸氣龐克擲骰子翻滾動畫
+let lastAnimDiceTime = 0;
+let diceAnimTimer = null;
+function playDiceRollAnimation(diceObj) {
+  const overlay = $('dice-anim-overlay');
+  const tray = $('da-tray');
+  const label = $('da-label');
+  const totalEl = $('da-total');
+  if (!overlay || !tray || !diceObj || !Array.isArray(diceObj.results)) return;
+  if (diceAnimTimer) { clearInterval(diceAnimTimer); diceAnimTimer = null; }
+  label.textContent = `🎲 ${diceObj.playerName || ''} · ${diceObj.reason || '擲骰'}`;
+  totalEl.textContent = '翻滾中…';
+  overlay.classList.remove('hidden');
+
+  const count = diceObj.results.length;
+  tray.innerHTML = diceObj.results.map(() => `<div class="die-cube rolling">?</div>`).join('');
+  const cubes = Array.from(tray.querySelectorAll('.die-cube'));
+
+  let ticks = 0;
+  diceAnimTimer = setInterval(() => {
+    ticks += 1;
+    if (ticks < 8) {
+      cubes.forEach((c) => { c.textContent = Math.floor(Math.random() * 3); });
+    } else {
+      clearInterval(diceAnimTimer);
+      diceAnimTimer = null;
+      cubes.forEach((c, idx) => {
+        c.classList.remove('rolling');
+        c.classList.add('settled');
+        c.textContent = diceObj.results[idx];
+      });
+      totalEl.innerHTML = `總計 <strong>${diceObj.total}</strong> 點`;
+      setTimeout(() => {
+        overlay.classList.add('hidden');
+      }, 950);
+    }
+  }, 65);
 }

@@ -787,6 +787,15 @@ function triggerHaunt(room, triggeringPlayer, forcedHauntId = null, triggerMeta 
   addLog(room, `📍 請前往地圖上的發光目標格進行互動！`, 'system');
   addLog(room, hauntDef.triggerText, 'haunt');
   addLog(room, isCoop ? `🤝 本劇本為【無叛徒合作危機】！所有玩家請一同合作完成目標！` : `秘密手冊已分別私訊給「叛徒」與「生存者」，請點開「秘密手冊」分頁查看！`, 'system');
+  if (!isCoop && !isFfa) {
+    const traitorNpcs = room.npcs.filter((n) => n.owner === 'traitor');
+    if (traitorNpcs.length > 0) {
+      traitorNpcs.forEach((n) => {
+        if (!room.turnOrder.includes(n.instanceId)) room.turnOrder.push(n.instanceId);
+      });
+      addLog(room, `🔄 反派 NPC（${traitorNpcs.map((n) => `${n.avatar}${n.name}`).join('、')}）已正式加入行動輪次順序！`, 'npc');
+    }
+  }
   if (room.npcs.length > 0) addLog(room, `次要人物登場：${room.npcs.map((n) => `${n.avatar}${n.name}`).join('、')}`, 'npc');
 }
 
@@ -1077,7 +1086,8 @@ function buildStateForPlayer(room, playerId) {
     hostPlayerId: room.hostPlayerId,
     round: room.round,
     turnOrder: room.turnOrder,
-    currentTurnPlayerId: room.turnOrder[room.turnIndex] || null,
+    currentTurnPlayerId: room.players.some((p) => p.playerId === room.turnOrder[room.turnIndex]) ? room.turnOrder[room.turnIndex] : null,
+    currentTurnNpcId: (room.npcs || []).some((n) => n.instanceId === room.turnOrder[room.turnIndex]) ? room.turnOrder[room.turnIndex] : null,
     omenCount: room.omenCount,
     remainingRoomsCount: room.roomDeck.length,
     pendingTile: pendingTileView,
@@ -1189,6 +1199,119 @@ function pickBotCharacter(room) {
   return CHARACTERS.find((c) => !room.players.some((p) => p.characterId === c.id)) || CHARACTERS[0];
 }
 
+// v2.4 無叛徒／協力劇本（如遺失米寶大海嘯）由 AI 自動操縱反派 NPC 追擊與干擾目標
+function runCoopVillainNpcTurn(room) {
+  if (room.phase !== 'haunt' || !room.haunt || !room.haunt.coop) return;
+  const h = room.haunt;
+  const livingSurvs = room.players.filter((p) => p.alive !== false);
+  if (livingSurvs.length === 0) return;
+  const activeObjs = (h.survivorTargets || []).filter((t) => !t.done).map((t) => ({ ...t, ...getLiveTargetPos(room, t) }));
+
+  for (const npc of (room.npcs || [])) {
+    if (npc.hp <= 0) continue;
+    const isVillain = npc.owner === 'traitor' || npc.npcId === 'overtime_boss';
+    if (!isVillain) continue;
+
+    // 最佳目標選擇：1. 站在未完成目標格上的生存者 2. 離死亡最近的生存者 3. 未完成目標格
+    const onObjSurv = livingSurvs.find((s) => activeObjs.some((o) => o.floor === s.floor && o.x === s.x && o.y === s.y));
+    const weakestSurv = livingSurvs.slice().sort((a, b) => Math.min(...Object.values(a.statsIndex)) - Math.min(...Object.values(b.statsIndex)))[0];
+    const targetPos = onObjSurv
+      ? { floor: onObjSurv.floor, x: onObjSurv.x, y: onObjSurv.y, label: onObjSurv.name }
+      : weakestSurv
+        ? { floor: weakestSurv.floor, x: weakestSurv.x, y: weakestSurv.y, label: weakestSurv.name }
+        : (activeObjs[0] ? { floor: activeObjs[0].floor, x: activeObjs[0].x, y: activeObjs[0].y, label: activeObjs[0].label } : null);
+
+    if (!targetPos) continue;
+    const spd = Math.max(1, Number(npc.speed) || 3);
+    const moveRoll = rollBetrayalDice(spd);
+    let steps = Math.max(1, moveRoll.total);
+    npc.movesLeft = steps;
+
+    if (npc.floor !== targetPos.floor && steps > 0) {
+      npc.floor = targetPos.floor;
+      npc.x = 0;
+      npc.y = 0;
+      steps -= 1;
+    }
+    while (steps > 0 && (npc.x !== targetPos.x || npc.y !== targetPos.y)) {
+      if (npc.x < targetPos.x) npc.x += 1;
+      else if (npc.x > targetPos.x) npc.x -= 1;
+      else if (npc.y < targetPos.y) npc.y += 1;
+      else if (npc.y > targetPos.y) npc.y -= 1;
+      steps -= 1;
+    }
+    npc.movesLeft = steps;
+    const tile = findTile(room, npc.floor, npc.x, npc.y);
+    addLog(room, `🤖${npc.avatar}${npc.name}（AI 操縱）擲移動骰 ${moveRoll.total} 步，追往「${targetPos.label}」並抵達【${tile ? tile.name : `(${npc.x},${npc.y})`}】！`, 'npc');
+
+    const victim = livingSurvs.find((s) => s.alive !== false && s.floor === npc.floor && s.x === npc.x && s.y === npc.y);
+    if (victim) {
+      const pool = (npc.npcId === 'ghost_clerk' || npc.npcId === 'overtime_boss') ? 'mental' : 'physical';
+      const poolName = pool === 'mental' ? '精神' : '肉體';
+      const atkDice = Math.max(1, Math.min(8, Number(npc.might || npc.power) || 3));
+      const atkRoll = rollBetrayalDice(atkDice);
+      const hit = atkRoll.total >= 4;
+      room.lastDice = { playerName: `${npc.avatar}${npc.name}（AI）`, reason: `自動追擊「${victim.name}」（需 ≥ 4）`, ...atkRoll, time: Date.now() };
+      if (hit) {
+        addLog(room, `💥 ${npc.avatar}${npc.name}（AI）擊中「${victim.name}」（${atkRoll.total} ≥ 4），造成${poolName} -1 刻度傷害！`, 'haunt');
+        queueStatChoice(room, victim, pool, -1, `${npc.name} 的自動襲擊`);
+        checkHauntWinConditions(room);
+      } else {
+        addLog(room, `💨 ${npc.avatar}${npc.name}（AI）襲擊「${victim.name}」擲出 ${atkRoll.total}（需 ≥ 4）未命中！`, 'npc');
+      }
+    }
+  }
+}
+
+function runSingleVillainNpcTurn(room, npc) {
+  if (!npc || npc.hp <= 0) return;
+  const h = room.haunt;
+  if (!h) return;
+  const livingSurvs = room.players.filter((p) => p.alive !== false && p.playerId !== h.traitorPlayerId);
+  if (livingSurvs.length === 0) return;
+  const activeObjs = (h.survivorTargets || []).filter((t) => !t.done).map((t) => ({ ...t, ...getLiveTargetPos(room, t) }));
+  const onObjSurv = livingSurvs.find((s) => activeObjs.some((o) => o.floor === s.floor && o.x === s.x && o.y === s.y));
+  const weakestSurv = livingSurvs.slice().sort((a, b) => Math.min(...Object.values(a.statsIndex)) - Math.min(...Object.values(b.statsIndex)))[0];
+  const targetPos = onObjSurv
+    ? { floor: onObjSurv.floor, x: onObjSurv.x, y: onObjSurv.y, label: onObjSurv.name }
+    : weakestSurv
+      ? { floor: weakestSurv.floor, x: weakestSurv.x, y: weakestSurv.y, label: weakestSurv.name }
+      : (activeObjs[0] ? { floor: activeObjs[0].floor, x: activeObjs[0].x, y: activeObjs[0].y, label: activeObjs[0].label } : null);
+  if (!targetPos) return;
+  const spd = Math.max(1, Number(npc.speed) || 3);
+  const moveRoll = rollBetrayalDice(spd);
+  let steps = Math.max(1, moveRoll.total);
+  if (npc.floor !== targetPos.floor && steps > 0) {
+    npc.floor = targetPos.floor; npc.x = 0; npc.y = 0; steps -= 1;
+  }
+  while (steps > 0 && (npc.x !== targetPos.x || npc.y !== targetPos.y)) {
+    if (npc.x < targetPos.x) npc.x += 1;
+    else if (npc.x > targetPos.x) npc.x -= 1;
+    else if (npc.y < targetPos.y) npc.y += 1;
+    else if (npc.y > targetPos.y) npc.y -= 1;
+    steps -= 1;
+  }
+  npc.movesLeft = steps;
+  const tile = findTile(room, npc.floor, npc.x, npc.y);
+  addLog(room, `🤖${npc.avatar}${npc.name}（電腦操縱）擲移動骰 ${moveRoll.total} 步，抵達【${tile ? tile.name : `(${npc.x},${npc.y})`}】！`, 'npc');
+  const victim = livingSurvs.find((s) => s.alive !== false && s.floor === npc.floor && s.x === npc.x && s.y === npc.y);
+  if (victim) {
+    const pool = (npc.npcId === 'ghost_clerk' || npc.npcId === 'overtime_boss') ? 'mental' : 'physical';
+    const poolName = pool === 'mental' ? '精神' : '肉體';
+    const atkDice = Math.max(1, Math.min(8, Number(npc.might || npc.power) || 3));
+    const atkRoll = rollBetrayalDice(atkDice);
+    const hit = atkRoll.total >= 4;
+    room.lastDice = { playerName: `${npc.avatar}${npc.name}`, reason: `追擊「${victim.name}」（需 ≥ 4）`, ...atkRoll, time: Date.now() };
+    if (hit) {
+      addLog(room, `💥 ${npc.avatar}${npc.name} 擊中「${victim.name}」（${atkRoll.total} ≥ 4），造成${poolName} -1 刻度傷害！`, 'haunt');
+      queueStatChoice(room, victim, pool, -1, `${npc.name} 的襲擊`);
+      checkHauntWinConditions(room);
+    } else {
+      addLog(room, `💨 ${npc.avatar}${npc.name} 襲擊「${victim.name}」擲出 ${atkRoll.total}（需 ≥ 4）未命中！`, 'npc');
+    }
+  }
+}
+
 function advanceTurn(room) {
   if (room.pendingTile || room.turnOrder.length === 0) return;
   const prevRound = room.round;
@@ -1196,8 +1319,11 @@ function advanceTurn(room) {
   do {
     room.turnIndex = (room.turnIndex + 1) % room.turnOrder.length;
     if (room.turnIndex === 0) room.round += 1;
-    const cand = room.players.find((p) => p.playerId === room.turnOrder[room.turnIndex]);
+    const candId = room.turnOrder[room.turnIndex];
+    const cand = room.players.find((p) => p.playerId === candId);
     if (cand && cand.alive !== false) break;
+    const candNpc = (room.npcs || []).find((n) => n.instanceId === candId);
+    if (candNpc && candNpc.hp > 0) break;
     guard++;
   } while (guard <= room.turnOrder.length);
 
@@ -1208,6 +1334,7 @@ function advanceTurn(room) {
     h.tPrepThisRound = 0;
     h.tHitsThisRound = 0;
     (room.npcs || []).forEach((n) => { n.movesLeft = null; });
+    if (h.coop) runCoopVillainNpcTurn(room);
     if (h.survivorPhase === 1 && h.survivorPhase2UnlockRound !== null && room.round >= h.survivorPhase2UnlockRound) {
       h.survivorPhase = 2;
       addLog(room, `⚡【階段轉換】生存者正式進入階段②！可使用「${h.phaseConfig ? h.phaseConfig.survivor.relicName : '聖物'}」進行反擊！`, 'haunt');
@@ -1236,9 +1363,16 @@ function advanceTurn(room) {
     broadcastRoom(room);
     return;
   }
-  const nextPlayer = room.players.find((p) => p.playerId === room.turnOrder[room.turnIndex]);
-  if (nextPlayer) nextPlayer.movesLeft = null;
-  addLog(room, `⏭ 進入第 ${room.round} 輪，輪到「${nextPlayer ? nextPlayer.name : '下一位'}」行動（請先擲移動骰）。`, 'turn');
+  const nextId = room.turnOrder[room.turnIndex];
+  const nextPlayer = room.players.find((p) => p.playerId === nextId);
+  const nextNpc = (room.npcs || []).find((n) => n.instanceId === nextId);
+  if (nextPlayer) {
+    nextPlayer.movesLeft = null;
+    addLog(room, `⏭ 進入第 ${room.round} 輪，輪到「${nextPlayer.name}」行動（請先擲移動骰）。`, 'turn');
+  } else if (nextNpc) {
+    nextNpc.movesLeft = null;
+    addLog(room, `⏭ 進入第 ${room.round} 輪，輪到反派 NPC「${nextNpc.avatar}${nextNpc.name}」行動（請叛徒在「次要人物」分頁擲骰操控或由電腦自動操縱）。`, 'npc');
+  }
   broadcastRoom(room);
   scheduleBotTurn(room);
 }
@@ -1249,7 +1383,27 @@ function scheduleBotTurn(room) {
     clearTimeout(room.botTimer);
     room.botTimer = null;
   }
-  const active = room.players.find((p) => p.playerId === room.turnOrder[room.turnIndex]);
+  const activeId = room.turnOrder[room.turnIndex];
+  const activeNpc = (room.npcs || []).find((n) => n.instanceId === activeId);
+  const traitor = room.haunt ? room.players.find((p) => p.playerId === room.haunt.traitorPlayerId) : null;
+  if (activeNpc) {
+    if (!traitor || !traitor.isBot) return;
+    room.botTimer = setTimeout(() => {
+      room.botTimer = null;
+      try {
+        if (room.phase !== 'haunt') return;
+        const npc = (room.npcs || []).find((n) => n.instanceId === room.turnOrder[room.turnIndex]);
+        if (npc && npc.hp > 0) runSingleVillainNpcTurn(room, npc);
+        if (room.phase === 'haunt') advanceTurn(room);
+      } catch (err) {
+        console.error('[BotNpcTurn Error]', err);
+        advanceTurn(room);
+      }
+    }, 650);
+    return;
+  }
+
+  const active = room.players.find((p) => p.playerId === activeId);
   if (!active || !active.isBot) return;
 
   room.botTimer = setTimeout(() => {
@@ -1975,8 +2129,10 @@ io.on('connection', (socket) => {
     const ctx = findPlayerContext(socket.id);
     if (!ctx || (ctx.room.phase !== 'explore' && ctx.room.phase !== 'haunt')) return;
     const activeId = ctx.room.turnOrder[ctx.room.turnIndex];
-    if (activeId !== ctx.player.playerId) {
-      if (cb) cb({ ok: false, error: '目前不是你的回合，只能結束自己的回合！' });
+    const activeNpc = (ctx.room.npcs || []).find((n) => n.instanceId === activeId);
+    const isMyNpcTurn = Boolean(activeNpc && activeNpc.owner === 'traitor' && ctx.room.haunt && ctx.room.haunt.traitorPlayerId === ctx.player.playerId);
+    if (activeId !== ctx.player.playerId && !isMyNpcTurn) {
+      if (cb) cb({ ok: false, error: '目前不是你的回合，只能結束自己（或你操控的 NPC）的回合！' });
       return;
     }
     if (cb) cb({ ok: true });
