@@ -1,0 +1,17 @@
+{
+  "name": "weizhuo-cabin",
+  "version": "0.1.0",
+  "description": "圍桌小屋 — 廢棄桌遊店微搞笑多人連線桌遊骨架 (Node.js + Socket.io)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "socket.io": "^4.7.5"
+  }
+}

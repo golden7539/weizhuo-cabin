@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>圍桌小屋｜廢棄桌遊店連線版</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- 1. 首頁：建立 / 加入房間 -->
+    <section id="view-entry" class="view active">
+      <div class="entry-card">
+        <div class="brand-badge">廢棄桌遊店 · 蒸氣龐克連線版 v2.1</div>
+        <h1>圍桌小屋</h1>
+        <p class="subtitle">燈管還在閃、珍奶還沒倒、最後一顆米寶好像正在看你。</p>
+
+        <div class="form-group">
+          <label for="input-name">你的玩家暱稱</label>
+          <input id="input-name" type="text" maxlength="20" placeholder="例如：加特林、陳主任..." />
+        </div>
+
+        <button id="btn-create" class="btn btn-primary btn-block">建立新房間</button>
+
+        <div class="divider">或輸入房號加入</div>
+
+        <div class="join-row">
+          <input id="input-code" type="text" maxlength="5" placeholder="5 碼房號" />
+          <button id="btn-join" class="btn btn-secondary">加入房間</button>
+        </div>
+
+        <p id="entry-error" class="error-text"></p>
+      </div>
+    </section>
+
+    <!-- 2. 大廳：選角 -->
+    <section id="view-lobby" class="view">
+      <header class="topbar">
+        <div class="topbar-left">
+          <span class="logo-sm">圍桌小屋</span>
+          <span class="room-pill">房號：<strong id="lobby-code">-----</strong></span>
+          <button id="btn-copy-code" class="btn btn-xs btn-ghost">複製</button>
+        </div>
+        <div class="topbar-right">
+          <button id="btn-mute-lobby" class="btn btn-xs btn-ghost">🔊 音效開</button>
+          <span id="lobby-player-count" class="muted">0/6 人</span>
+        </div>
+      </header>
+
+      <main class="lobby-container">
+        <div class="lobby-header">
+          <h2>選擇你的主要角色（6 位朋友專屬面具造型）</h2>
+          <p class="muted">每位角色提供 <strong>A / B 雙面</strong>可選。之後可直接編輯 <code>data/characters.js</code> 補齊特色與口頭禪。</p>
+        </div>
+
+        <div id="char-grid" class="char-grid"></div>
+
+        <div class="lobby-players-panel">
+          <h3>目前在房間裡的人</h3>
+          <div id="lobby-player-list" class="player-chips"></div>
+        </div>
+
+        <div class="lobby-actions">
+          <button id="btn-add-bot" class="btn btn-secondary">🤖 加入電腦玩家</button>
+          <button id="btn-remove-bot" class="btn btn-xs btn-ghost">移除電腦</button>
+          <button id="btn-start" class="btn btn-primary btn-lg">房主開始遊戲</button>
+          <span id="lobby-wait-msg" class="muted"></span>
+        </div>
+      </main>
+    </section>
+
+    <!-- 3. 遊戲主畫面 -->
+    <section id="view-game" class="view">
+      <header class="topbar">
+        <div class="topbar-left">
+          <span class="logo-sm">圍桌小屋</span>
+          <span class="room-pill" id="game-room-code">-----</span>
+          <span class="phase-badge" id="phase-badge">探索階段</span>
+        </div>
+        <div class="topbar-right">
+          <span class="stat-pill">第 <strong id="game-round">1</strong> 輪</span>
+          <span class="stat-pill">預兆 <strong id="game-omen">0</strong></span>
+          <button id="btn-mute-game" class="btn btn-xs btn-ghost">🔊 音效開</button>
+          <button id="btn-reset-lobby" class="btn btn-xs btn-ghost hidden">回大廳</button>
+        </div>
+      </header>
+
+      <!-- 作祟橫幅 -->
+      <div id="haunt-banner" class="haunt-banner hidden">
+        <span id="haunt-banner-title">🚨 作祟已觸發！</span>
+        <button id="btn-open-manual" class="btn btn-xs btn-danger">打開我的秘密手冊</button>
+      </div>
+
+      <div class="game-layout">
+        <!-- 左/中：地圖區 -->
+        <div class="panel map-panel">
+          <div class="floor-tabs">
+            <button class="floor-tab active" data-floor="upper">二樓包廂區</button>
+            <button class="floor-tab" data-floor="ground">一樓營業區</button>
+            <button class="floor-tab" data-floor="basement">地下室倉儲區</button>
+          </div>
+
+          <div class="map-toolbar">
+            <div class="map-legend tiny muted">
+              <span><i class="legend-door"></i>黃色粗線＝門（可通行）</span>
+              <span><i class="legend-wall"></i>實線框＝牆壁（無法通過）</span>
+            </div>
+            <div class="map-nav-controls">
+              <button id="btn-pan-left" class="btn btn-xs btn-ghost" title="往左移地圖">←</button>
+              <button id="btn-pan-up" class="btn btn-xs btn-ghost" title="往上移地圖">↑</button>
+              <button id="btn-pan-down" class="btn btn-xs btn-ghost" title="往下移地圖">↓</button>
+              <button id="btn-pan-right" class="btn btn-xs btn-ghost" title="往右移地圖">→</button>
+              <button id="btn-center-me" class="btn btn-xs btn-secondary" title="置中到自己">⌖ 置中到我</button>
+              <button id="btn-zoom-out" class="btn btn-xs btn-ghost" title="縮小">－</button>
+              <span id="map-zoom-label" class="tiny muted">100%</span>
+              <button id="btn-zoom-in" class="btn btn-xs btn-ghost" title="放大">＋</button>
+            </div>
+          </div>
+
+          <div id="map-viewport" class="map-viewport">
+            <div id="map-canvas" class="map-canvas">
+              <div id="map-grid" class="map-grid"></div>
+            </div>
+          </div>
+
+          <div id="current-room-card" class="current-room-card"></div>
+
+          <div class="move-controls">
+            <div class="move-dice-box">
+              <button id="btn-roll-move" class="btn btn-primary btn-sm">🎲 擲移動骰</button>
+              <div id="moves-left-badge" class="tiny muted">尚未擲骰</div>
+              <div id="move-msg" class="tiny" style="color:#ff9482;min-height:14px"></div>
+            </div>
+            <div class="dpad">
+              <button class="btn btn-sm" data-move="0,-1">↑</button>
+              <div class="dpad-mid">
+                <button class="btn btn-sm" data-move="-1,0">←</button>
+                <span class="dpad-center" id="my-coord">(0,0)</span>
+                <button class="btn btn-sm" data-move="1,0">→</button>
+              </div>
+              <button class="btn btn-sm" data-move="0,1">↓</button>
+            </div>
+
+            <div class="floor-jump">
+              <p class="tiny muted">探索與抽卡規則</p>
+              <p class="tiny muted" style="max-width:190px;line-height:1.35">只有門對門才能移動；開新房間可自由旋轉對接。踏入未觸發的事件/道具/預兆房將自動抽卡並停下。</p>
+            </div>
+
+            <button id="btn-end-turn" class="btn btn-secondary btn-sm">結束我的回合</button>
+          </div>
+        </div>
+
+        <!-- 右側分頁欄 -->
+        <div class="panel side-panel">
+          <div class="side-tabs">
+            <button class="side-tab active" data-tab="me">角色/物品</button>
+            <button class="side-tab" data-tab="party">全員能力</button>
+            <button class="side-tab" data-tab="manual">秘密手冊</button>
+            <button class="side-tab" data-tab="npcs">次要人物</button>
+            <button class="side-tab" data-tab="log">紀錄/聊天</button>
+          </div>
+
+          <!-- 分頁 1：我的角色、物品欄與擲骰 -->
+          <div id="tab-me" class="side-content active">
+            <div id="my-char-card" class="mini-card"></div>
+
+            <div class="sub-box">
+              <h4>我的即時能力值</h4>
+              <p class="tiny muted" style="margin-bottom:6px">所有能力增減皆由卡片效果與自動擲骰檢定套用。</p>
+              <div id="my-stats" class="stats-list"></div>
+            </div>
+
+            <div class="sub-box">
+              <h4>物品欄（道具 / 預兆 / 事件卡）</h4>
+              <p class="tiny muted" style="margin-bottom:6px">進入未觸發房間時由系統自動抽卡並收入此處，點擊卡片可查看完整效果。</p>
+              <div id="my-items" class="inventory-list muted">目前空空如也</div>
+            </div>
+
+            <div class="sub-box">
+              <h4>最近一次自動觸發卡片</h4>
+              <div id="last-card-box" class="result-box muted">尚未觸發任何卡片</div>
+            </div>
+
+            <div class="sub-box">
+              <h4>擲骰檢定（0 / 1 / 2 特殊骰）</h4>
+              <div class="dice-controls">
+                <input id="dice-reason" type="text" placeholder="檢定項目（選填）" maxlength="20" />
+                <select id="dice-count">
+                  <option value="1">1 顆</option>
+                  <option value="2">2 顆</option>
+                  <option value="3" selected>3 顆</option>
+                  <option value="4">4 顆</option>
+                  <option value="5">5 顆</option>
+                  <option value="6">6 顆</option>
+                  <option value="7">7 顆</option>
+                  <option value="8">8 顆</option>
+                </select>
+                <button id="btn-roll" class="btn btn-primary btn-sm">擲骰</button>
+              </div>
+              <div id="last-dice-box" class="result-box muted">尚未擲骰</div>
+            </div>
+
+            <div class="sub-box test-box">
+              <h4>開發測試：手動觸發劇本</h4>
+              <div class="dice-controls">
+                <select id="test-haunt-select"></select>
+                <button id="btn-test-haunt" class="btn btn-xs btn-danger">觸發</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 分頁 2：全員即時能力 -->
+          <div id="tab-party" class="side-content">
+            <div class="sub-box">
+              <h4>全員即時能力一覽</h4>
+              <p class="tiny muted" style="margin-bottom:8px">所有玩家可互相查看即時能力值與持有的所有卡片（點擊卡片可看完整效果）；若劇本或道具啟用隱藏機制，該玩家能力將顯示為「已隱藏」。</p>
+              <div id="party-list" class="party-list"></div>
+            </div>
+          </div>
+
+          <!-- 分頁 3：秘密手冊（伺服器保密分發） -->
+          <div id="tab-manual" class="side-content">
+            <div id="manual-content" class="manual-box">
+              <p class="muted">目前尚未觸發作祟。<br />踏入預兆房自動抽卡並擲骰失敗後，伺服器會把「叛徒專屬」或「生存者專屬」的秘密手冊單獨傳到這裡。</p>
+            </div>
+          </div>
+
+          <!-- 分頁 4：次要人物 NPC -->
+          <div id="tab-npcs" class="side-content">
+            <div id="npc-list" class="npc-list">
+              <p class="muted">作祟開始後，該劇本專屬的次要人物（NPC）會自動出現在這裡與地圖上。</p>
+            </div>
+          </div>
+
+          <!-- 分頁 5：行動紀錄 & 聊天 -->
+          <div id="tab-log" class="side-content">
+            <div id="game-logs" class="log-feed"></div>
+            <form id="chat-form" class="chat-form">
+              <input id="chat-input" type="text" placeholder="打字嗆朋友..." maxlength="140" />
+              <button type="submit" class="btn btn-sm btn-primary">送出</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- 旋轉對接新房間視窗 -->
+  <div id="pending-tile-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="pt-title">發現新房間！</h3>
+        <span id="pt-badge" class="type-pill">空房間</span>
+      </div>
+      <div class="pt-body">
+        <img id="pt-img" class="pt-img hidden" src="" alt="" />
+        <div class="pt-preview-wrap">
+          <div id="pt-door-box" class="pt-door-box">
+            <span class="pt-wall-label n">北</span>
+            <span class="pt-wall-label e">東</span>
+            <span class="pt-wall-label s">南</span>
+            <span class="pt-wall-label w">西</span>
+            <div class="pt-center-icon" id="pt-icon">🚪</div>
+          </div>
+          <div id="pt-align-msg" class="tiny"></div>
+        </div>
+      </div>
+      <p id="pt-desc" class="tiny muted" style="line-height:1.5;margin-top:8px"></p>
+      <div id="pt-error" class="error-text"></div>
+      <div class="modal-actions">
+        <button id="btn-rotate-tile" class="btn btn-secondary">↻ 順時針旋轉 90°</button>
+        <button id="btn-confirm-tile" class="btn btn-primary">✓ 確認放置並進入</button>
+      </div>
+      <p id="pt-wait-hint" class="tiny muted hidden" style="text-align:center;margin-top:8px"></p>
+    </div>
+  </div>
+
+  <!-- 卡片效果詳情視窗（自動抽卡或點擊物品欄開啟） -->
+  <div id="card-detail-modal" class="modal-backdrop hidden">
+    <div class="modal-card card-detail-box">
+      <div class="modal-header">
+        <span id="cd-type-badge" class="type-pill">道具卡</span>
+        <button id="btn-close-card" class="btn btn-xs btn-ghost">關閉</button>
+      </div>
+      <div class="cd-icon" id="cd-icon">🃏</div>
+      <h3 id="cd-name">卡片名稱</h3>
+      <p id="cd-owner" class="tiny muted"></p>
+      <div class="cd-text" id="cd-text"></div>
+      <div class="cd-effect" id="cd-effect"></div>
+      <div class="cd-roll hidden" id="cd-roll"></div>
+      <div class="cd-auto hidden" id="cd-auto"></div>
+      <div class="modal-actions" style="justify-content:center;margin-top:14px">
+        <button id="btn-card-ok" class="btn btn-primary">知道了</button>
+      </div>
+    </div>
+  </div>
+
+  
+  <!-- 全員作祟觸發公告視窗 -->
+  <div id="haunt-trigger-modal" class="modal-backdrop hidden">
+    <div class="modal-card haunt-announce-box">
+      <div class="modal-header">
+        <span id="ht-mode-badge" class="type-pill omen">🚨 作祟爆發</span>
+        <button id="btn-close-ht" class="btn btn-xs btn-ghost">關閉</button>
+      </div>
+      <div class="ht-icon">🚨</div>
+      <h3 id="ht-title">劇本名稱</h3>
+      <div id="ht-source" class="ht-source"></div>
+      <div id="ht-text" class="cd-text"></div>
+      <div id="ht-role" class="ht-role"></div>
+      <div class="modal-actions" style="justify-content:center;margin-top:14px">
+        <button id="btn-ht-manual" class="btn btn-danger">打開我的秘密手冊</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 遊戲結束／勝負結算視窗 -->
+  <div id="game-end-modal" class="modal-backdrop hidden">
+    <div class="modal-card haunt-announce-box">
+      <div class="ht-icon" id="ge-icon">🏆</div>
+      <h3 id="ge-title">遊戲結束！</h3>
+      <div id="ge-reason" class="cd-text" style="text-align:center"></div>
+      <div class="modal-actions" style="justify-content:center;margin-top:14px">
+        <button id="btn-ge-close" class="btn btn-secondary">留在地圖</button>
+        <button id="btn-ge-lobby" class="btn btn-primary hidden">回選角大廳再開一局</button>
+      </div>
+    </div>
+  </div>
+
+    <!-- v2.0 肉體 / 精神能力分配選單 -->
+  <div id="stat-choice-modal" class="modal-backdrop hidden">
+    <div class="modal-card stat-choice-box">
+      <div class="modal-header">
+        <h3 id="sc-title">⚙️ 分配能力刻度</h3>
+      </div>
+      <div id="sc-desc" class="cd-text" style="text-align:center;margin-bottom:10px"></div>
+      <div id="sc-options" class="sc-options"></div>
+      <div class="tiny" id="sc-remain" style="text-align:center;color:#f6c278;margin:10px 0"></div>
+      <div class="modal-actions" style="justify-content:center">
+        <button id="btn-sc-confirm" class="btn btn-primary" disabled>確認套用</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="audio.js"></script>
+  <script src="client.js"></script>
+</body>
+</html>
