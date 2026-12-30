@@ -11,6 +11,12 @@ let state = null;
 let viewingFloor = 'ground';
 let lastShownCardUid = null;
 let initializedCardUid = false;
+let mapPanX = 0;
+let mapPanY = 0;
+let mapZoom = 1;
+let mapInitializedCenter = false;
+let lastShownHauntUid = null;
+let initializedHauntUid = false;
 
 const $ = (id) => document.getElementById(id);
 
@@ -55,9 +61,46 @@ function getChar(charId) {
   return state.meta.characters.find((c) => c.id === charId) || null;
 }
 
+function renderDoorBars(doors) {
+  if (!doors) return '';
+  return ['N', 'E', 'S', 'W']
+    .filter((d) => doors[d])
+    .map((d) => `<span class="door-bar ${d.toLowerCase()}" aria-hidden="true"></span>`)
+    .join('');
+}
+
 function getDoorClasses(doors) {
   if (!doors) return '';
   return ['N', 'E', 'S', 'W'].map((d) => (doors[d] ? `door-${d}` : `wall-${d}`)).join(' ');
+}
+
+
+const audio = window.WeizhuoAudio;
+function syncMuteButtons() {
+  const label = audio && audio.muted ? '🔇 靜音中' : '🔊 音效開';
+  ['btn-mute-lobby', 'btn-mute-game'].forEach((id) => {
+    const el = $(id);
+    if (el) el.textContent = label;
+  });
+}
+document.addEventListener('pointerdown', () => audio && audio.unlock(), { once: true });
+['btn-mute-lobby', 'btn-mute-game'].forEach((id) => {
+  const el = $(id);
+  if (el) el.addEventListener('click', () => { if (audio) audio.toggleMute(); syncMuteButtons(); });
+});
+syncMuteButtons();
+
+if ($('btn-add-bot')) {
+  $('btn-add-bot').addEventListener('click', () => {
+    audio && audio.playClick();
+    socket.emit('lobby:addBot', {}, (res) => { if (res && !res.ok) alert(res.error); });
+  });
+}
+if ($('btn-remove-bot')) {
+  $('btn-remove-bot').addEventListener('click', () => {
+    audio && audio.playClick();
+    socket.emit('lobby:removeBot');
+  });
 }
 
 // 1. 首頁事件
@@ -131,6 +174,91 @@ function renderFloorTabs() {
   });
 }
 
+function applyMapTransform() {
+  const canvas = $('map-canvas');
+  if (canvas) {
+    canvas.style.transform = `translate(${mapPanX}px, ${mapPanY}px) scale(${mapZoom})`;
+  }
+  const zl = $('map-zoom-label');
+  if (zl) zl.textContent = `${Math.round(mapZoom * 100)}%`;
+}
+
+function centerMapOnCoord(x, y) {
+  const vp = $('map-viewport');
+  const grid = $('map-grid');
+  if (!vp || !grid) return;
+  const col = x + 3; // 0..6
+  const row = y + 3; // 0..6
+  const cellW = 148 + 8;
+  const cellH = 136 + 8;
+  const targetX = col * cellW + cellW / 2;
+  const targetY = row * cellH + cellH / 2;
+  mapPanX = Math.round(vp.clientWidth / 2 - targetX * mapZoom);
+  mapPanY = Math.round(vp.clientHeight / 2 - targetY * mapZoom);
+  applyMapTransform();
+}
+
+function centerMapOnMe() {
+  const me = getMe();
+  if (!me) return;
+  if (viewingFloor !== me.floor) {
+    viewingFloor = me.floor;
+    renderFloorTabs();
+    renderMap();
+  }
+  centerMapOnCoord(me.x, me.y);
+}
+
+// 拖拉與按鈕平移/縮放地圖
+(function initMapControls() {
+  const vp = $('map-viewport');
+  if (!vp) return;
+  let dragging = false;
+  let startX = 0;
+  let startY = 0;
+  let origPanX = 0;
+  let origPanY = 0;
+
+  vp.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('button')) return;
+    dragging = true;
+    startX = e.clientX;
+    startY = e.clientY;
+    origPanX = mapPanX;
+    origPanY = mapPanY;
+    vp.classList.add('dragging');
+    vp.setPointerCapture(e.pointerId);
+  });
+  vp.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    mapPanX = origPanX + (e.clientX - startX);
+    mapPanY = origPanY + (e.clientY - startY);
+    applyMapTransform();
+  });
+  const endDrag = () => {
+    dragging = false;
+    vp.classList.remove('dragging');
+  };
+  vp.addEventListener('pointerup', endDrag);
+  vp.addEventListener('pointercancel', endDrag);
+
+  vp.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const delta = e.deltaY < 0 ? 0.1 : -0.1;
+    mapZoom = Math.max(0.55, Math.min(1.6, +(mapZoom + delta).toFixed(2)));
+    applyMapTransform();
+  }, { passive: false });
+
+  const step = 160;
+  if ($('btn-pan-left')) $('btn-pan-left').addEventListener('click', () => { mapPanX += step; applyMapTransform(); });
+  if ($('btn-pan-right')) $('btn-pan-right').addEventListener('click', () => { mapPanX -= step; applyMapTransform(); });
+  if ($('btn-pan-up')) $('btn-pan-up').addEventListener('click', () => { mapPanY += step; applyMapTransform(); });
+  if ($('btn-pan-down')) $('btn-pan-down').addEventListener('click', () => { mapPanY -= step; applyMapTransform(); });
+  if ($('btn-center-me')) $('btn-center-me').addEventListener('click', centerMapOnMe);
+  if ($('btn-zoom-in')) $('btn-zoom-in').addEventListener('click', () => { mapZoom = Math.min(1.6, +(mapZoom + 0.15).toFixed(2)); applyMapTransform(); });
+  if ($('btn-zoom-out')) $('btn-zoom-out').addEventListener('click', () => { mapZoom = Math.max(0.55, +(mapZoom - 0.15).toFixed(2)); applyMapTransform(); });
+})();
+
 // 3. 移動與換樓層
 function showMoveMsg(msg) {
   const el = $('move-msg');
@@ -144,6 +272,7 @@ function showMoveMsg(msg) {
 }
 
 $('btn-roll-move').addEventListener('click', () => {
+  audio && audio.playDice();
   socket.emit('game:rollMove', {}, (res) => {
     if (res && !res.ok) showMoveMsg(res.error);
   });
@@ -165,6 +294,7 @@ $('btn-end-turn').addEventListener('click', () => {
 // 4. 旋轉與確認放置新房間
 $('btn-rotate-tile').addEventListener('click', () => {
   $('pt-error').textContent = '';
+  audio && audio.playRotate();
   socket.emit('game:rotatePendingTile', {}, (res) => {
     if (res && !res.ok) $('pt-error').textContent = res.error || '';
   });
@@ -172,6 +302,7 @@ $('btn-rotate-tile').addEventListener('click', () => {
 
 $('btn-confirm-tile').addEventListener('click', () => {
   $('pt-error').textContent = '';
+  audio && audio.playDoorOpen();
   socket.emit('game:confirmPendingTile', {}, (res) => {
     if (res && !res.ok) $('pt-error').textContent = res.error || '';
   });
@@ -190,6 +321,26 @@ function openCardModal(card, ownerLabel = '') {
   $('cd-owner').textContent = ownerLabel || (card.playerName ? `獲得者：${card.playerName}` : '');
   $('cd-text').textContent = card.text || '';
   $('cd-effect').textContent = card.effect ? `效果：${card.effect}` : '';
+  const rollBox = $('cd-roll');
+  if (rollBox) {
+    if (card.rollResult) {
+      const rr = card.rollResult;
+      rollBox.className = `cd-roll ${rr.passed ? 'pass' : 'fail'}`;
+      rollBox.innerHTML = `🎲 <strong>自動${rr.statLabel}檢定（需 ≥ ${rr.target}）</strong><br/>擲出 ${rr.count} 顆：[${rr.results.join(', ')}] ＝ <strong>${rr.total} 點</strong> → ${rr.passed ? '✅ 成功' : '❌ 失敗'}<br/><span>${rr.message}</span>`;
+      rollBox.classList.remove('hidden');
+    } else {
+      rollBox.classList.add('hidden');
+    }
+  }
+  const autoBox = $('cd-auto');
+  if (autoBox) {
+    if (Array.isArray(card.appliedEffects) && card.appliedEffects.length > 0) {
+      autoBox.textContent = `⚡ 系統已自動套用：${card.appliedEffects.join('、')}`;
+      autoBox.classList.remove('hidden');
+    } else {
+      autoBox.classList.add('hidden');
+    }
+  }
   $('card-detail-modal').classList.remove('hidden');
 }
 
@@ -201,6 +352,41 @@ $('btn-close-card').addEventListener('click', closeCardModal);
 $('btn-card-ok').addEventListener('click', closeCardModal);
 $('card-detail-modal').addEventListener('click', (e) => {
   if (e.target === $('card-detail-modal')) closeCardModal();
+});
+
+function openHauntTriggerModal(hs) {
+  if (!hs) return;
+  const badge = $('ht-mode-badge');
+  badge.textContent = hs.coop ? '🤝 全店協力危機（無叛徒）' : '🚨 作祟爆發（叛徒對抗）';
+  badge.className = hs.coop ? 'type-pill item' : 'type-pill omen';
+  $('ht-title').textContent = hs.title || '作祟劇本';
+  $('ht-source').innerHTML = `觸發來源：<strong>${hs.triggeredByRoomName || '未知房間'}</strong> × <strong>${hs.triggeredByOmenName || '預兆卡'}</strong><br/>觸發者：${hs.triggeredByPlayerName || '-'}`;
+  $('ht-text').textContent = hs.triggerText || '';
+  const me = getMe();
+  const isMeTraitor = !hs.coop && me && hs.traitorPlayerId === me.playerId;
+  const roleBox = $('ht-role');
+  if (hs.coop) {
+    roleBox.className = 'ht-role coop';
+    roleBox.textContent = `🤝 本劇本沒有叛徒！請全員合作在 ${hs.roundLimit || 6} 輪內完成 ${hs.survivorGoal} 次協力檢定！`;
+  } else if (isMeTraitor) {
+    roleBox.className = 'ht-role traitor';
+    roleBox.textContent = `🔪 你的身分是【叛徒】！快打開秘密手冊查看你的獲勝條件！`;
+  } else {
+    roleBox.className = 'ht-role survivor';
+    roleBox.textContent = `🛡️ 你的身分是【生存者】！叛徒是「${hs.traitorPlayerName || '某位玩家'}」，快打開秘密手冊合作破解！`;
+  }
+  $('haunt-trigger-modal').classList.remove('hidden');
+}
+
+if ($('btn-close-ht')) $('btn-close-ht').addEventListener('click', () => $('haunt-trigger-modal').classList.add('hidden'));
+if ($('btn-ht-manual')) $('btn-ht-manual').addEventListener('click', () => {
+  $('haunt-trigger-modal').classList.add('hidden');
+  switchSideTab('manual');
+});
+if ($('btn-ge-close')) $('btn-ge-close').addEventListener('click', () => $('game-end-modal').classList.add('hidden'));
+if ($('btn-ge-lobby')) $('btn-ge-lobby').addEventListener('click', () => {
+  $('game-end-modal').classList.add('hidden');
+  socket.emit('game:resetToLobby');
 });
 
 // 6. 右側分頁切換
@@ -223,6 +409,7 @@ $('btn-open-manual').addEventListener('click', () => switchSideTab('manual'));
 $('btn-roll').addEventListener('click', () => {
   const count = Number($('dice-count').value) || 3;
   const reason = $('dice-reason').value.trim() || '一般檢定';
+  audio && audio.playDice();
   socket.emit('game:rollDice', { count, reason });
 });
 
@@ -250,6 +437,8 @@ function renderLobby() {
   const me = getMe();
   const isHost = me && me.playerId === state.hostPlayerId;
   $('btn-start').disabled = !isHost;
+  if ($('btn-add-bot')) $('btn-add-bot').disabled = !isHost || state.players.length >= 6;
+  if ($('btn-remove-bot')) $('btn-remove-bot').disabled = !isHost || !state.players.some((p) => p.isBot);
   $('lobby-wait-msg').textContent = isHost ? '隨時可以開始（2～6 人或單人測試都行）' : '等待房主按下開始…';
 
   const charGrid = $('char-grid');
@@ -296,7 +485,7 @@ function renderLobby() {
   list.innerHTML = state.players
     .map((p) => {
       const ch = getChar(p.characterId);
-      const badge = p.playerId === state.hostPlayerId ? '👑 ' : '';
+      const badge = p.playerId === state.hostPlayerId ? '👑 ' : (p.isBot ? '🤖 ' : '');
       return `<div class="player-chip">${badge}${p.name} ${ch ? `· ${ch.avatar}` : '· 未選角'} ${p.connected ? '' : '(離線)'}</div>`;
     })
     .join('');
@@ -328,24 +517,44 @@ function renderMap() {
         playersHere
           .map((p) => {
             const ch = getChar(p.characterId);
-            return ch && ch.image
-              ? `<img class="token-player-img ${p.isTraitor ? 'traitor' : ''}" src="${ch.image}" alt="${p.name}" title="${p.name}${p.isTraitor ? '（叛徒）' : ''}" />`
-              : `<span title="${p.name}${p.isTraitor ? '（叛徒）' : ''}">${ch ? ch.avatar : '🙂'}</span>`;
+            const isMeToken = me && p.playerId === me.playerId;
+            const shortName = p.name.length > 5 ? p.name.slice(0, 5) : p.name;
+            const avatarEl = ch && ch.image
+              ? `<img class="token-player-img ${p.isTraitor ? 'traitor' : ''} ${isMeToken ? 'is-me' : ''}" src="${ch.image}" alt="${p.name}" title="${p.name}${p.isTraitor ? '（叛徒）' : ''}" />`
+              : `<span class="token-emoji">${ch ? ch.avatar : '🙂'}</span>`;
+            return `<div class="token-wrap ${isMeToken ? 'is-me' : ''}" title="${p.name}">${avatarEl}<span class="token-label">${shortName}</span></div>`;
           })
           .join('') +
         npcsHere
-          .map((n) =>
-            n.image
+          .map((n) => {
+            const el = n.image
               ? `<img class="token-npc-img" src="${n.image}" alt="${n.name}" title="NPC：${n.name}" />`
-              : `<span class="token-npc" title="NPC：${n.name}">${n.avatar}</span>`
-          )
+              : `<span class="token-npc" title="NPC：${n.name}">${n.avatar}</span>`;
+            return `<div class="token-wrap npc">${el}<span class="token-label">${n.name}</span></div>`;
+          })
           .join('');
+
+      const objBadges = [];
+      if (state.hauntSummary && (state.phase === 'haunt' || state.phase === 'ended')) {
+        const hs = state.hauntSummary;
+        const isMeTraitor = !hs.coop && me && hs.traitorPlayerId === me.playerId;
+        const myTargets = isMeTraitor ? (hs.traitorTargets || []) : (hs.survivorTargets || []);
+        myTargets.forEach((t) => {
+          if (t.floor === viewingFloor && t.x === x && t.y === y) {
+            objBadges.push(
+              `<span class="tile-obj-badge ${t.done ? 'done' : (isMeTraitor ? 'traitor' : 'survivor')}" title="${t.label}">${t.done ? '✓' : (isMeTraitor ? '🔪 目標' : '🛡️ 目標')}</span>`
+            );
+          }
+        });
+      }
 
       if (tile) {
         cell.innerHTML = `
+          ${renderDoorBars(tile.doors)}
           <div>
             <div class="tile-name">${tile.icon} ${tile.name}</div>
             <div class="tile-type">${tile.cardType ? `${typeLabel[tile.cardType]}${tile.triggered ? '✓' : '!'}` : tile.connectsTo ? '通道' : ''}</div>
+            ${objBadges.length ? `<div class="tile-obj-row">${objBadges.join('')}</div>` : ''}
           </div>
           <div class="tile-tokens">${tokensHtml}</div>
         `;
@@ -395,9 +604,11 @@ function renderPendingTileModal() {
     imgEl.classList.add('hidden');
   }
 
-  $('pt-icon').textContent = pt.icon || '🚪';
   const doorBox = $('pt-door-box');
   doorBox.className = `pt-door-box ${getDoorClasses(pt.doors)} req-${pt.requiredDoor}`;
+  doorBox.querySelectorAll('.door-bar').forEach((el) => el.remove());
+  doorBox.insertAdjacentHTML('beforeend', renderDoorBars(pt.doors));
+  $('pt-icon').textContent = pt.icon || '🚪';
 
   $('pt-desc').textContent = pt.description || '';
 
@@ -438,6 +649,7 @@ function renderMyPanel() {
         <div class="tiny ${isMyTurn ? '' : 'muted'}" style="${isMyTurn ? 'color:#e59a3a;font-weight:700' : ''}">
           ${isMyTurn ? '👉 現在輪到你行動！' : `目前輪到：${currentTurnPlayer ? currentTurnPlayer.name : '-'}`}
         </div>
+        ${me.isHiddenFromOthers ? `<div class="hide-stats-pill">🕶️ 能力已對他人隱藏（${me.hideStatsLabel || '遮蔽中'}）</div>` : ''}
       </div>
     </div>
   `;
@@ -445,23 +657,31 @@ function renderMyPanel() {
   const statNames = { speed: '速度', might: '力量', sanity: '理智', knowledge: '知識' };
   $('my-stats').innerHTML = '';
   ['speed', 'might', 'sanity', 'knowledge'].forEach((k) => {
-    const val = me.statValues ? me.statValues[k] : (me.statsIndex ? me.statsIndex[k] : 0);
+    const info = me.statTracks && me.statTracks[k];
+    const val = info ? (info.current === 0 ? '💀' : info.value) : (me.statValues ? me.statValues[k] : 0);
+    const bonus = info ? info.bonusDice : 0;
     const row = document.createElement('div');
-    row.className = 'stat-row';
+    row.className = 'stat-track-row';
+    let trackHtml = '';
+    if (info && Array.isArray(info.track)) {
+      trackHtml = `<div class="track-notches">${info.track.map((n, idx) => {
+        const isSkull = idx === 0;
+        const isStart = idx === info.start;
+        const isCur = idx === info.current;
+        const cls = ['track-notch', isSkull ? 'skull' : '', isStart ? 'start' : '', isCur ? 'active' : ''].filter(Boolean).join(' ');
+        return `<span class="${cls}" title="刻度 ${idx}${isStart ? '（初始）' : ''}${isSkull ? '（死亡）' : ''}">${isSkull ? '💀' : n}</span>`;
+      }).join('')}</div>`;
+    }
     row.innerHTML = `
-      <span>${statNames[k]} <strong>${val}</strong></span>
-      <span class="stat-btns">
-        <button class="btn btn-xs" data-stat="${k}" data-delta="-1">-</button>
-        <button class="btn btn-xs" data-stat="${k}" data-delta="1">+</button>
-      </span>
+      <div class="stat-track-head">
+        <span>${statNames[k]} ${bonus !== 0 ? `<em class="dice-bonus-pill">${bonus > 0 ? '+' : ''}${bonus}骰</em>` : ''}</span>
+        <strong class="stat-val-big ${val === '💀' ? 'dead' : ''}">${val}</strong>
+      </div>
+      ${trackHtml}
     `;
-    row.querySelectorAll('button').forEach((b) => {
-      b.addEventListener('click', () => {
-        socket.emit('game:adjustStat', { stat: b.dataset.stat, delta: Number(b.dataset.delta) });
-      });
-    });
     $('my-stats').appendChild(row);
   });
+  if (typeof renderStatChoiceModal === 'function') renderStatChoiceModal(me);
 
   // 物品欄：可點擊檢視所有已拿到的道具 / 預兆 / 事件卡效果
   const invBox = $('my-items');
@@ -538,6 +758,7 @@ function renderParty() {
         <div class="party-meta">
           <div class="party-name-row">
             <strong>${p.name}${isMe ? '（你）' : ''}</strong>
+            ${p.isBot ? '<span class="mini-badge turn">電腦</span>' : ''}
             ${p.isTraitor ? '<span class="mini-badge traitor">叛徒</span>' : ''}
             ${isTurn ? '<span class="mini-badge turn">行動中</span>' : ''}
             ${!p.connected ? '<span class="mini-badge offline">離線</span>' : ''}
@@ -556,6 +777,25 @@ function renderParty() {
             </div>`
       }
     `;
+    if (p.cards && p.cards.length > 0) {
+      const cardListWrap = document.createElement('div');
+      cardListWrap.className = 'party-cards-wrap';
+      p.cards.forEach((c) => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = `party-card-chip ${c.type || 'item'}`;
+        chip.innerHTML = `<span>${c.icon || '🃏'} ${c.name}</span>`;
+        chip.addEventListener('click', () => openCardModal(c, `持有者：${p.name}`));
+        cardListWrap.appendChild(chip);
+      });
+      card.appendChild(cardListWrap);
+    } else {
+      const emptyEl = document.createElement('div');
+      emptyEl.className = 'tiny muted';
+      emptyEl.style.marginTop = '6px';
+      emptyEl.textContent = '尚未持有任何卡片';
+      card.appendChild(emptyEl);
+    }
     list.appendChild(card);
   });
 }
@@ -571,18 +811,228 @@ function renderManual() {
   }
 
   const m = state.secretManual;
-  box.className = `manual-box ${m.isTraitor ? 'traitor' : 'survivor'}`;
+  const hs = state.hauntSummary;
+  const cfg = hs && hs.objectiveConfig;
+  const isEnded = state.phase === 'ended';
+  const badgeText = m.coop
+    ? '🤝 全店協力危機手冊（無叛徒）'
+    : m.isTraitor
+      ? '🔪 叛徒秘密手冊（僅你可見）'
+      : '🛡️ 生存者秘密手冊';
+  const roleCls = m.coop ? 'survivor' : (m.isTraitor ? 'traitor' : 'survivor');
+  const myActionLabel = cfg
+    ? (m.isTraitor ? cfg.traitorActionLabel : cfg.survivorActionLabel)
+    : '執行劇本檢定';
+
+  const survPct = hs ? Math.min(100, Math.round((hs.survivorProgress / Math.max(1, hs.survivorGoal)) * 100)) : 0;
+  const traiPct = hs && !hs.coop ? Math.min(100, Math.round((hs.traitorProgress / Math.max(1, hs.traitorGoal)) * 100)) : 0;
+
+  box.className = `manual-box ${roleCls}`;
   box.innerHTML = `
-    <span class="manual-badge ${m.isTraitor ? 'traitor' : 'survivor'}">
-      ${m.isTraitor ? '🔪 叛徒秘密手冊（僅你可見）' : '🛡️ 生存者秘密手冊'}
-    </span>
+    <span class="manual-badge ${roleCls}">${badgeText}</span>
     <h3>${m.title}</h3>
+    ${hs ? `<p class="tiny" style="color:#f2ca74;margin:4px 0">觸發來源：${hs.triggeredByRoomName || '-'} × ${hs.triggeredByOmenName || '-'}</p>` : ''}
     <p class="tiny muted" style="margin:6px 0">${m.triggerText}</p>
+    ${hs ? `
+      <div class="haunt-progress-box">
+        <div class="hp-row">
+          <span>🛡️ ${hs.coop ? '協力目標進度' : '生存者解除進度'}：<strong>${hs.survivorProgress} / ${hs.survivorGoal}</strong></span>
+          <div class="hp-bar"><div class="hp-fill surv" style="width:${survPct}%"></div></div>
+        </div>
+        ${hs.coop
+          ? `<div class="tiny" style="color:#ffd43b;margin-top:4px">⏱ 限時輪次：第 ${state.round} / ${hs.deadlineRound || '-'} 輪（成功需擲出 ≥ ${cfg ? cfg.survivorRollTarget : 4}）</div>`
+          : `<div class="hp-row" style="margin-top:6px">
+              <span>🔪 叛徒作祟進度：<strong>${hs.traitorProgress} / ${hs.traitorGoal}</strong>${cfg && cfg.traitorDiceBonus ? ` <em style="color:#ff9482">（強化 +${cfg.traitorDiceBonus} 骰）</em>` : ''}</span>
+              <div class="hp-bar"><div class="hp-fill trai" style="width:${traiPct}%"></div></div>
+            </div>
+            ${hs.deadlineRound ? `<div class="tiny" style="color:#ffd43b;margin-top:4px">⏱ 對抗限時：第 ${state.round} / ${hs.deadlineRound} 輪（超時判叛徒勝）</div>` : ''}`
+        }
+        <div class="target-checklist" id="haunt-target-list"></div>
+        ${isEnded
+          ? `<div class="ht-role ${hs.winner === 'survivors' ? 'coop' : 'traitor'}" style="margin-top:8px">🏁 ${hs.winReason || '遊戲已結束'}</div>`
+          : (getMe() && getMe().activeTargetLabel
+              ? `<button id="btn-attempt-obj" class="btn btn-danger btn-sm btn-block" style="margin-top:8px">🎲 在此執行互動：${getMe().activeTargetLabel}</button>`
+              : `<div class="tiny muted" style="margin-top:8px;text-align:center">🚶 請先移動到上方發光目標格，才能執行劇本互動</div>`)
+        }
+        <div id="obj-msg" class="tiny" style="color:#ff9482;margin-top:4px"></div>
+      </div>
+    ` : ''}
     <div class="manual-section"><strong>陣營定位：</strong>${m.guide.roleTitle}</div>
     <div class="manual-section"><strong>故事背景：</strong>${m.guide.story}</div>
-    <div class="manual-section"><strong>勝利條件：</strong>${m.guide.objective}</div>
+    <div class="manual-section"><strong>明確勝利條件：</strong>${m.guide.objective}</div>
     <div class="manual-section"><strong>特殊規則：</strong>${m.guide.specialRule}</div>
   `;
+
+  const tList = $('haunt-target-list');
+  if (tList && hs) {
+    const statLabels = { speed: '速度', might: '力量', sanity: '理智', knowledge: '知識' };
+    const myTargets = (!hs.coop && m.isTraitor) ? (hs.traitorTargets || []) : (hs.survivorTargets || []);
+    tList.innerHTML = '';
+    myTargets.forEach((t) => {
+      const row = document.createElement('div');
+      row.className = `target-item ${t.done ? 'done' : ''}`;
+      row.innerHTML = `
+        <div class="target-info">
+          <strong>${t.done ? '✅' : '📍'} ${t.label}</strong>
+          <span class="tiny muted">${FLOOR_NAMES[t.floor] || t.floor} (${t.x},${t.y}) · ${statLabels[t.stat] || t.stat} ${t.target}+${t.done ? `（${t.doneBy || '已完成'}）` : ''}</span>
+        </div>
+        <button type="button" class="btn btn-xs btn-ghost">定位</button>
+      `;
+      row.querySelector('button').addEventListener('click', () => {
+        viewingFloor = t.floor;
+        renderFloorTabs();
+        renderMap();
+        centerMapOnCoord(t.x, t.y);
+      });
+      tList.appendChild(row);
+    });
+  }
+
+  const objBtn = $('btn-attempt-obj');
+  if (objBtn) {
+    objBtn.addEventListener('click', () => {
+      audio && audio.playDice();
+      socket.emit('haunt:attemptObjective', {}, (res) => {
+        if (res && !res.ok && $('obj-msg')) {
+          $('obj-msg').textContent = res.error || '';
+        }
+      });
+    });
+  }
+
+  // v2.0 雙階段狀態與遠距攻擊面板
+  if (hs && hs.phaseConfig && !isEnded) {
+    const pc = hs.phaseConfig;
+    const pBox = document.createElement('div');
+    pBox.className = 'phase2-panel';
+    const meNow = getMe();
+    if (hs.ffa) {
+      const aliveList = (state.players || []).filter((pl) => pl.alive !== false);
+      const surviveLimit = Math.max(1, Math.ceil((state.players || []).length / 2));
+      const others = aliveList.filter((pl) => pl.playerId !== (meNow && meNow.playerId));
+      pBox.innerHTML = `
+        <div class="tiny" style="color:#ffd43b"><strong>🔥 互相殘殺・半數存活：</strong>目前存活 <strong>${aliveList.length}</strong> 人（降至 <strong>${surviveLimit}</strong> 人以下即獲勝！）</div>
+        <div class="ranged-target-list">${others.map((pl) => `<button type="button" class="btn btn-xs btn-danger ffa-target-btn" data-tid="${pl.playerId}">⚔️ 攻擊 ${pl.name}（肉體-1）</button>`).join('')}</div>
+      `;
+    } else if (!m.isTraitor || hs.coop) {
+      const sPhase = hs.survivorPhase || 1;
+      const relic = pc.survivor.relicName;
+      if (sPhase === 1) {
+        const waitNext = hs.survivorHasRelic;
+        pBox.innerHTML = `<div class="tiny" style="color:#ffd43b"><strong>階段① 整備進度：</strong>${hs.survivorPrepDone || 0} / ${pc.survivor.prepGoal} ${waitNext ? `（已取得「${relic}」，第 ${hs.survivorPhase2UnlockRound} 輪解鎖反擊！）` : ''}</div>`;
+      } else {
+        pBox.innerHTML = `
+          <div class="tiny" style="color:#74c0fc"><strong>階段② 聖物啟用：</strong>「${relic}」（+${pc.survivor.phase2BonusDice} 骰）｜進度 <strong>${hs.survivorPhase2Hits || 0} / ${pc.survivor.phase2Goal}</strong></div>
+          <button type="button" id="btn-phase2-strike" class="btn btn-primary btn-sm btn-block" style="margin-top:6px">⚔️ 使用「${relic}」檢定（本輪 ${hs.sHitsThisRound || 0}/${pc.survivor.phase2PerRoundCap}）</button>
+        `;
+      }
+    } else if (pc.traitor) {
+      const tPhase = hs.traitorPhase || 1;
+      if (tPhase === 1) {
+        const waitNext = Boolean(hs.traitorPhase2UnlockRound);
+        pBox.innerHTML = `<div class="tiny" style="color:#ff9482"><strong>叛徒階段① 儀式進度：</strong>${hs.traitorPrepDone || 0} / ${pc.traitor.prepGoal} ${waitNext ? `（儀式完成！第 ${hs.traitorPhase2UnlockRound} 輪解鎖遠距攻擊！）` : ''}</div>`;
+      } else {
+        const poolName = pc.traitor.attackPool === 'mental' ? '精神' : '肉體';
+        const targets = (state.players || []).filter((pl) => pl.playerId !== hs.traitorPlayerId && pl.alive !== false);
+        pBox.innerHTML = `
+          <div class="tiny" style="color:#ff9482"><strong>叛徒階段② 遠距詛咒：</strong>命中 ${hs.traitorRangedHits || 0}/${pc.traitor.curseGoal}｜擊殺 ${hs.traitorKills || 0}/${pc.traitor.killGoal}（本輪 ${hs.tHitsThisRound || 0}/${pc.traitor.attackPerRoundCap}）</div>
+          <div class="ranged-target-list">${targets.map((pl) => `<button type="button" class="btn btn-xs btn-danger ranged-target-btn" data-tid="${pl.playerId}">🩸 攻擊 ${pl.name}（${poolName}-${pc.traitor.damagePerHit}）</button>`).join('')}</div>
+        `;
+      }
+    }
+    const targetMount = box.querySelector('.haunt-progress-box') || box;
+    targetMount.appendChild(pBox);
+
+    const strikeBtn = $('btn-phase2-strike');
+    if (strikeBtn) {
+      strikeBtn.addEventListener('click', () => {
+        audio && audio.playDice();
+        socket.emit('haunt:attemptObjective', {}, (res) => {
+          if (res && !res.ok && $('obj-msg')) $('obj-msg').textContent = res.error || '';
+        });
+      });
+    }
+    pBox.querySelectorAll('.ffa-target-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        audio && audio.playDice();
+        socket.emit('haunt:ffaAttack', { targetPlayerId: btn.dataset.tid }, (res) => {
+          if (res && !res.ok && $('obj-msg')) $('obj-msg').textContent = res.error || '';
+        });
+      });
+    });
+    pBox.querySelectorAll('.ranged-target-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        audio && audio.playDice();
+        socket.emit('haunt:rangedAttack', { targetPlayerId: btn.dataset.tid }, (res) => {
+          if (res && !res.ok && $('obj-msg')) $('obj-msg').textContent = res.error || '';
+        });
+      });
+    });
+  }
+}
+
+// v2.0 肉體/精神能力分配選單
+let scActiveId = null;
+let scAlloc = {};
+function renderStatChoiceModal(me) {
+  const modal = $('stat-choice-modal');
+  if (!modal) return;
+  const sc = me && me.pendingStatChoice;
+  if (!sc) {
+    scActiveId = null;
+    scAlloc = {};
+    modal.classList.add('hidden');
+    return;
+  }
+  if (scActiveId !== sc.id) {
+    scActiveId = sc.id;
+    scAlloc = {};
+    sc.stats.forEach((s) => { scAlloc[s] = 0; });
+  }
+  const statLabels = { speed: '速度', might: '力量', sanity: '理智', knowledge: '知識' };
+  const poolLabel = sc.pool === 'physical' ? '肉體（速度 / 力量）' : '精神（理智 / 知識）';
+  const signLabel = sc.sign > 0 ? '增加' : '扣除';
+  $('sc-title').textContent = `⚙️ ${sc.label || '能力刻度分配'}`;
+  $('sc-desc').textContent = `請選擇如何將 ${poolLabel} ${signLabel} ${sc.remaining} 刻度：`;
+  const used = sc.stats.reduce((sum, s) => sum + (scAlloc[s] || 0), 0);
+  const left = sc.remaining - used;
+  $('sc-remain').textContent = left > 0 ? `尚餘 ${left} 刻度待分配` : '✅ 分配完成，請點擊確認！';
+  $('btn-sc-confirm').disabled = left !== 0;
+  const box = $('sc-options');
+  box.innerHTML = '';
+  sc.stats.forEach((s) => {
+    const info = me.statTracks && me.statTracks[s];
+    const curVal = info ? (info.current === 0 ? '💀' : info.value) : '-';
+    const row = document.createElement('div');
+    row.className = 'sc-row';
+    row.innerHTML = `
+      <div><strong>${statLabels[s]}</strong> <span class="tiny muted">（目前：${curVal}｜刻度 ${info ? info.current : '-'}/7）</span></div>
+      <div class="sc-ctrl">
+        <button type="button" class="btn btn-xs btn-secondary" data-op="dec">－</button>
+        <strong class="sc-num">${sc.sign > 0 ? '+' : '-'}${scAlloc[s] || 0}</strong>
+        <button type="button" class="btn btn-xs btn-primary" data-op="inc">＋</button>
+      </div>
+    `;
+    row.querySelector('[data-op="dec"]').addEventListener('click', () => {
+      if ((scAlloc[s] || 0) > 0) {
+        scAlloc[s] -= 1;
+        renderStatChoiceModal(me);
+      }
+    });
+    row.querySelector('[data-op="inc"]').addEventListener('click', () => {
+      if (left > 0) {
+        scAlloc[s] = (scAlloc[s] || 0) + 1;
+        renderStatChoiceModal(me);
+      }
+    });
+    box.appendChild(row);
+  });
+  $('btn-sc-confirm').onclick = () => {
+    socket.emit('game:resolveStatChoice', { choiceId: sc.id, allocations: scAlloc }, (res) => {
+      if (res && !res.ok) alert(res.error || '分配失敗');
+    });
+  };
+  modal.classList.remove('hidden');
 }
 
 // 渲染次要人物 NPC
@@ -604,10 +1054,12 @@ function renderNpcs() {
           <strong>${npc.avatar} ${npc.name}</strong>
           <span class="tiny muted">${npc.owner === 'traitor' ? '叛徒操控' : '系統/中立'}</span>
         </div>
-        <div class="tiny muted">位置：${FLOOR_NAMES[npc.floor] || npc.floor} (${npc.x},${npc.y}) ｜ 狀態：${npc.hp}/${npc.maxHp} ｜ 力量：${npc.power}</div>
+        <div class="tiny muted">位置：${FLOOR_NAMES[npc.floor] || npc.floor} (${npc.x},${npc.y}) ｜ HP：${npc.hp}/${npc.maxHp}</div>
+        <div class="tiny" style="color:#f6c278;margin-top:2px">速度 ${npc.speed || 3} ｜ 力量 ${npc.might || npc.power || 3} ｜ 理智 ${npc.sanity || 3} ｜ 知識 ${npc.knowledge || 3}${npc.owner === 'traitor' ? ` ｜ 剩餘步數：<strong>${npc.movesLeft === null || npc.movesLeft === undefined ? '未擲骰' : npc.movesLeft}</strong>` : ''}</div>
         <div class="tiny" style="margin-top:4px">${npc.description}</div>
         ${npc.lastQuote ? `<div class="tiny" style="margin-top:4px;color:#f2ca74">💬 ${npc.lastQuote}</div>` : ''}
         <div class="npc-actions">
+          ${npc.owner === 'traitor' ? `<button class="btn btn-xs btn-primary" data-roll-npc="1">🎲 擲移動骰</button><button class="btn btn-xs btn-danger" data-atk-npc="1">⚔️ 攻擊同格</button>` : ''}
           <button class="btn btn-xs" data-nm="0,-1">↑</button>
           <button class="btn btn-xs" data-nm="0,1">↓</button>
           <button class="btn btn-xs" data-nm="-1,0">←</button>
@@ -615,9 +1067,30 @@ function renderNpcs() {
           <button class="btn btn-xs" data-hp="-1">血量 -1</button>
           <button class="btn btn-xs" data-hp="1">血量 +1</button>
           <button class="btn btn-xs btn-secondary" data-say="1">講台詞</button>
+          <button class="btn btn-xs btn-ghost" data-floor="upper">上二樓</button>
+          <button class="btn btn-xs btn-ghost" data-floor="ground">回一樓</button>
+          <button class="btn btn-xs btn-ghost" data-floor="basement">去地下室</button>
         </div>
       </div>
     `;
+    const rollNpcBtn = el.querySelector('[data-roll-npc]');
+    if (rollNpcBtn) {
+      rollNpcBtn.addEventListener('click', () => {
+        audio && audio.playDice();
+        socket.emit('npc:rollMove', { instanceId: npc.instanceId }, (res) => {
+          if (res && !res.ok) alert(res.error || '無法擲骰');
+        });
+      });
+    }
+    const atkNpcBtn = el.querySelector('[data-atk-npc]');
+    if (atkNpcBtn) {
+      atkNpcBtn.addEventListener('click', () => {
+        audio && audio.playDice();
+        socket.emit('npc:attack', { instanceId: npc.instanceId }, (res) => {
+          if (res && !res.ok) alert(res.error || '無法攻擊');
+        });
+      });
+    }
     el.querySelectorAll('[data-nm]').forEach((b) => {
       b.addEventListener('click', () => {
         const [dx, dy] = b.dataset.nm.split(',').map(Number);
@@ -631,6 +1104,11 @@ function renderNpcs() {
     });
     el.querySelector('[data-say]').addEventListener('click', () => {
       socket.emit('npc:say', { instanceId: npc.instanceId });
+    });
+    el.querySelectorAll('[data-floor]').forEach((b) => {
+      b.addEventListener('click', () => {
+        socket.emit('npc:move', { instanceId: npc.instanceId, floor: b.dataset.floor });
+      });
     });
     list.appendChild(el);
   });
@@ -702,6 +1180,17 @@ function renderCurrentRoom() {
           : ''
       }
       ${
+        me.activeTargetLabel
+          ? `
+        <div class="room-special-row">
+          <button id="btn-room-haunt-obj" class="btn btn-xs btn-danger">
+            🎲 在此執行劇本互動：${me.activeTargetLabel}
+          </button>
+        </div>
+      `
+          : ''
+      }
+      ${
         sp
           ? `
         <div class="room-special-row">
@@ -730,6 +1219,16 @@ function renderCurrentRoom() {
     });
   }
 
+  const roomObjBtn = $('btn-room-haunt-obj');
+  if (roomObjBtn) {
+    roomObjBtn.addEventListener('click', () => {
+      audio && audio.playDice();
+      socket.emit('haunt:attemptObjective', {}, (res) => {
+        if (res && !res.ok) showMoveMsg(res.error);
+      });
+    });
+  }
+
   const spBtn = $('btn-room-special');
   if (spBtn && !alreadyUsed) {
     spBtn.addEventListener('click', () => {
@@ -746,9 +1245,9 @@ function renderGame() {
   $('game-round').textContent = state.round;
   $('game-omen').textContent = state.omenCount;
 
-  const isHaunt = state.phase === 'haunt';
+  const isHaunt = state.phase === 'haunt' || state.phase === 'ended';
   const badge = $('phase-badge');
-  badge.textContent = isHaunt ? '作祟階段' : '探索階段';
+  badge.textContent = state.phase === 'ended' ? '遊戲結束' : (state.phase === 'haunt' ? '作祟階段' : '探索階段');
   badge.classList.toggle('haunt', isHaunt);
 
   $('haunt-banner').classList.toggle('hidden', !isHaunt);
@@ -772,6 +1271,8 @@ function renderGame() {
 
 socket.on('room:state', (nextState) => {
   const firstEnterGame = state && state.phase === 'lobby' && nextState.phase === 'explore';
+  const justTriggeredHaunt = state && state.phase === 'explore' && nextState.phase === 'haunt';
+  if (justTriggeredHaunt && audio) audio.playHauntAlarm();
   state = nextState;
 
   if (firstEnterGame) {
@@ -779,21 +1280,53 @@ socket.on('room:state', (nextState) => {
     if (me) viewingFloor = me.floor;
     lastShownCardUid = null;
     initializedCardUid = true;
+    mapInitializedCenter = false;
   } else if (!initializedCardUid) {
     lastShownCardUid = state.lastCard ? state.lastCard.uid : null;
     initializedCardUid = true;
   }
 
+  if (audio) {
+    if (state.phase === 'lobby') audio.setBgmMode('lobby');
+    else if (state.phase === 'haunt') audio.setBgmMode('haunt');
+    else audio.setBgmMode('explore');
+  }
   if (state.phase === 'lobby') {
     $('pending-tile-modal').classList.add('hidden');
     closeCardModal();
+    if ($('haunt-trigger-modal')) $('haunt-trigger-modal').classList.add('hidden');
+    if ($('game-end-modal')) $('game-end-modal').classList.add('hidden');
+    lastShownHauntUid = null;
+    initializedHauntUid = true;
     renderLobby();
   } else {
     renderGame();
+    if (!mapInitializedCenter) {
+      mapInitializedCenter = true;
+      requestAnimationFrame(() => centerMapOnMe());
+    }
     // 自動彈出剛觸發的新卡片效果
     if (state.lastCard && state.lastCard.uid && state.lastCard.uid !== lastShownCardUid) {
       lastShownCardUid = state.lastCard.uid;
+      audio && audio.playCard(state.lastCard.type);
       openCardModal(state.lastCard, `自動觸發 · ${state.lastCard.playerName}`);
+    }
+    if (!initializedHauntUid) {
+      lastShownHauntUid = state.hauntSummary ? state.hauntSummary.eventUid : null;
+      initializedHauntUid = true;
+    } else if (state.hauntSummary && state.hauntSummary.eventUid && state.hauntSummary.eventUid !== lastShownHauntUid) {
+      lastShownHauntUid = state.hauntSummary.eventUid;
+      audio && audio.playHauntAlarm();
+      openHauntTriggerModal(state.hauntSummary);
+    }
+    if (state.phase === 'ended' && state.hauntSummary) {
+      const hs = state.hauntSummary;
+      $('ge-icon').textContent = hs.winner === 'survivors' ? '🏆' : '💀';
+      $('ge-title').textContent = hs.winner === 'survivors' ? '生存者／全隊獲勝！' : (hs.winner === 'traitor' ? '叛徒獲勝！' : '全員合作失敗…');
+      $('ge-reason').textContent = hs.winReason || '';
+      const me = getMe();
+      $('btn-ge-lobby').classList.toggle('hidden', !(me && me.playerId === state.hostPlayerId));
+      $('game-end-modal').classList.remove('hidden');
     }
   }
 });

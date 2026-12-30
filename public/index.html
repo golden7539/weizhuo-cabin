@@ -11,7 +11,7 @@
     <!-- 1. 首頁：建立 / 加入房間 -->
     <section id="view-entry" class="view active">
       <div class="entry-card">
-        <div class="brand-badge">廢棄桌遊店 · 蒸氣龐克連線版 v1.4</div>
+        <div class="brand-badge">廢棄桌遊店 · 蒸氣龐克連線版 v2.1</div>
         <h1>圍桌小屋</h1>
         <p class="subtitle">燈管還在閃、珍奶還沒倒、最後一顆米寶好像正在看你。</p>
 
@@ -323,6 +323,21 @@
       <div class="modal-actions" style="justify-content:center;margin-top:14px">
         <button id="btn-ge-close" class="btn btn-secondary">留在地圖</button>
         <button id="btn-ge-lobby" class="btn btn-primary hidden">回選角大廳再開一局</button>
+      </div>
+    </div>
+  </div>
+
+    <!-- v2.0 肉體 / 精神能力分配選單 -->
+  <div id="stat-choice-modal" class="modal-backdrop hidden">
+    <div class="modal-card stat-choice-box">
+      <div class="modal-header">
+        <h3 id="sc-title">⚙️ 分配能力刻度</h3>
+      </div>
+      <div id="sc-desc" class="cd-text" style="text-align:center;margin-bottom:10px"></div>
+      <div id="sc-options" class="sc-options"></div>
+      <div class="tiny" id="sc-remain" style="text-align:center;color:#f6c278;margin:10px 0"></div>
+      <div class="modal-actions" style="justify-content:center">
+        <button id="btn-sc-confirm" class="btn btn-primary" disabled>確認套用</button>
       </div>
     </div>
   </div>

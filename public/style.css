@@ -1589,3 +1589,100 @@ button:disabled {
   min-width: 0;
   font-size: 12px;
 }
+
+/* ===== v2.0 能力刻度條與分配選單 ===== */
+.stat-track-row {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(229, 154, 58, 0.25);
+  border-radius: 8px;
+  padding: 6px 8px;
+  margin-bottom: 6px;
+}
+.stat-track-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+  font-size: 13px;
+}
+.stat-val-big.dead {
+  color: #ff6b6b;
+}
+.track-notches {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 3px;
+}
+.track-notch {
+  text-align: center;
+  font-size: 11px;
+  padding: 2px 0;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.35);
+  color: #b8a898;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.track-notch.skull {
+  color: #ff8787;
+  font-size: 10px;
+}
+.track-notch.start {
+  border-bottom: 2px solid #f6c278;
+  font-weight: 700;
+}
+.track-notch.active {
+  background: linear-gradient(135deg, #e59a3a, #c7761a);
+  color: #1a120a;
+  font-weight: 800;
+  box-shadow: 0 0 8px rgba(229, 154, 58, 0.7);
+  border-color: #ffe0a3;
+}
+.dice-bonus-pill {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 5px;
+  font-size: 10px;
+  font-style: normal;
+  border-radius: 99px;
+  background: rgba(116, 192, 252, 0.2);
+  color: #74c0fc;
+  border: 1px solid rgba(116, 192, 252, 0.45);
+}
+.phase2-panel {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(229, 154, 58, 0.35);
+}
+.ranged-target-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.stat-choice-box {
+  max-width: 420px;
+}
+.sc-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sc-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(229, 154, 58, 0.3);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+.sc-ctrl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sc-num {
+  min-width: 24px;
+  text-align: center;
+  color: #f6c278;
+}
